@@ -1,0 +1,1040 @@
+{
+  "source": "original/source.svg",
+  "sourceViewBox": "0 0 1000 1040",
+  "width": 68,
+  "height": 100,
+  "aspectRatio": 0.68,
+  "faces": {
+    "red-1": {
+      "file": "red/1.svg",
+      "color": "red",
+      "value": "1",
+      "name": "Red One",
+      "sourceLabel": "red 1",
+      "sources": [
+        {
+          "index": 1,
+          "x": 24,
+          "y": 16
+        },
+        {
+          "index": 49,
+          "x": 24,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-2": {
+      "file": "red/2.svg",
+      "color": "red",
+      "value": "2",
+      "name": "Red Two",
+      "sourceLabel": "red 2",
+      "sources": [
+        {
+          "index": 2,
+          "x": 104.5,
+          "y": 16
+        },
+        {
+          "index": 50,
+          "x": 104.5,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-3": {
+      "file": "red/3.svg",
+      "color": "red",
+      "value": "3",
+      "name": "Red Three",
+      "sourceLabel": "red 3",
+      "sources": [
+        {
+          "index": 3,
+          "x": 185,
+          "y": 16
+        },
+        {
+          "index": 51,
+          "x": 185,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-4": {
+      "file": "red/4.svg",
+      "color": "red",
+      "value": "4",
+      "name": "Red Four",
+      "sourceLabel": "red 4",
+      "sources": [
+        {
+          "index": 4,
+          "x": 265.5,
+          "y": 16
+        },
+        {
+          "index": 52,
+          "x": 265.5,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-5": {
+      "file": "red/5.svg",
+      "color": "red",
+      "value": "5",
+      "name": "Red Five",
+      "sourceLabel": "red 5",
+      "sources": [
+        {
+          "index": 5,
+          "x": 346,
+          "y": 16
+        },
+        {
+          "index": 53,
+          "x": 346,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-6": {
+      "file": "red/6.svg",
+      "color": "red",
+      "value": "6",
+      "name": "Red Six",
+      "sourceLabel": "red 6",
+      "sources": [
+        {
+          "index": 6,
+          "x": 426.5,
+          "y": 16
+        },
+        {
+          "index": 54,
+          "x": 426.5,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-7": {
+      "file": "red/7.svg",
+      "color": "red",
+      "value": "7",
+      "name": "Red Seven",
+      "sourceLabel": "red 7",
+      "sources": [
+        {
+          "index": 7,
+          "x": 507,
+          "y": 16
+        },
+        {
+          "index": 55,
+          "x": 507,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-8": {
+      "file": "red/8.svg",
+      "color": "red",
+      "value": "8",
+      "name": "Red Eight",
+      "sourceLabel": "red 8",
+      "sources": [
+        {
+          "index": 8,
+          "x": 587.5,
+          "y": 16
+        },
+        {
+          "index": 56,
+          "x": 587.5,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-9": {
+      "file": "red/9.svg",
+      "color": "red",
+      "value": "9",
+      "name": "Red Nine",
+      "sourceLabel": "red 9",
+      "sources": [
+        {
+          "index": 9,
+          "x": 668,
+          "y": 16
+        },
+        {
+          "index": 57,
+          "x": 668,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-skip": {
+      "file": "red/skip.svg",
+      "color": "red",
+      "value": "skip",
+      "name": "Red Skip",
+      "sourceLabel": "red skip",
+      "sources": [
+        {
+          "index": 10,
+          "x": 748.5,
+          "y": 16
+        },
+        {
+          "index": 58,
+          "x": 748.5,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-reverse": {
+      "file": "red/reverse.svg",
+      "color": "red",
+      "value": "reverse",
+      "name": "Red Reverse",
+      "sourceLabel": "red reverse",
+      "sources": [
+        {
+          "index": 11,
+          "x": 829,
+          "y": 16
+        },
+        {
+          "index": 59,
+          "x": 829,
+          "y": 467.2
+        }
+      ]
+    },
+    "red-draw-two": {
+      "file": "red/draw-two.svg",
+      "color": "red",
+      "value": "draw-two",
+      "name": "Red Draw Two",
+      "sourceLabel": "red draw2",
+      "sources": [
+        {
+          "index": 12,
+          "x": 909.5,
+          "y": 16
+        },
+        {
+          "index": 60,
+          "x": 909.5,
+          "y": 467.2
+        }
+      ]
+    },
+    "yellow-1": {
+      "file": "yellow/1.svg",
+      "color": "yellow",
+      "value": "1",
+      "name": "Yellow One",
+      "sourceLabel": "yellow 1",
+      "sources": [
+        {
+          "index": 13,
+          "x": 24,
+          "y": 128.8
+        },
+        {
+          "index": 61,
+          "x": 24,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-2": {
+      "file": "yellow/2.svg",
+      "color": "yellow",
+      "value": "2",
+      "name": "Yellow Two",
+      "sourceLabel": "yellow 2",
+      "sources": [
+        {
+          "index": 14,
+          "x": 104.5,
+          "y": 128.8
+        },
+        {
+          "index": 62,
+          "x": 104.5,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-3": {
+      "file": "yellow/3.svg",
+      "color": "yellow",
+      "value": "3",
+      "name": "Yellow Three",
+      "sourceLabel": "yellow 3",
+      "sources": [
+        {
+          "index": 15,
+          "x": 185,
+          "y": 128.8
+        },
+        {
+          "index": 63,
+          "x": 185,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-4": {
+      "file": "yellow/4.svg",
+      "color": "yellow",
+      "value": "4",
+      "name": "Yellow Four",
+      "sourceLabel": "yellow 4",
+      "sources": [
+        {
+          "index": 16,
+          "x": 265.5,
+          "y": 128.8
+        },
+        {
+          "index": 64,
+          "x": 265.5,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-5": {
+      "file": "yellow/5.svg",
+      "color": "yellow",
+      "value": "5",
+      "name": "Yellow Five",
+      "sourceLabel": "yellow 5",
+      "sources": [
+        {
+          "index": 17,
+          "x": 346,
+          "y": 128.8
+        },
+        {
+          "index": 65,
+          "x": 346,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-6": {
+      "file": "yellow/6.svg",
+      "color": "yellow",
+      "value": "6",
+      "name": "Yellow Six",
+      "sourceLabel": "yellow 6",
+      "sources": [
+        {
+          "index": 18,
+          "x": 426.5,
+          "y": 128.8
+        },
+        {
+          "index": 66,
+          "x": 426.5,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-7": {
+      "file": "yellow/7.svg",
+      "color": "yellow",
+      "value": "7",
+      "name": "Yellow Seven",
+      "sourceLabel": "yellow 7",
+      "sources": [
+        {
+          "index": 19,
+          "x": 507,
+          "y": 128.8
+        },
+        {
+          "index": 67,
+          "x": 507,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-8": {
+      "file": "yellow/8.svg",
+      "color": "yellow",
+      "value": "8",
+      "name": "Yellow Eight",
+      "sourceLabel": "yellow 8",
+      "sources": [
+        {
+          "index": 20,
+          "x": 587.5,
+          "y": 128.8
+        },
+        {
+          "index": 68,
+          "x": 587.5,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-9": {
+      "file": "yellow/9.svg",
+      "color": "yellow",
+      "value": "9",
+      "name": "Yellow Nine",
+      "sourceLabel": "yellow 9",
+      "sources": [
+        {
+          "index": 21,
+          "x": 668,
+          "y": 128.8
+        },
+        {
+          "index": 69,
+          "x": 668,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-skip": {
+      "file": "yellow/skip.svg",
+      "color": "yellow",
+      "value": "skip",
+      "name": "Yellow Skip",
+      "sourceLabel": "yellow skip",
+      "sources": [
+        {
+          "index": 22,
+          "x": 748.5,
+          "y": 128.8
+        },
+        {
+          "index": 70,
+          "x": 748.5,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-reverse": {
+      "file": "yellow/reverse.svg",
+      "color": "yellow",
+      "value": "reverse",
+      "name": "Yellow Reverse",
+      "sourceLabel": "yellow reverse",
+      "sources": [
+        {
+          "index": 23,
+          "x": 829,
+          "y": 128.8
+        },
+        {
+          "index": 71,
+          "x": 829,
+          "y": 580
+        }
+      ]
+    },
+    "yellow-draw-two": {
+      "file": "yellow/draw-two.svg",
+      "color": "yellow",
+      "value": "draw-two",
+      "name": "Yellow Draw Two",
+      "sourceLabel": "yellow draw2",
+      "sources": [
+        {
+          "index": 24,
+          "x": 909.5,
+          "y": 128.8
+        },
+        {
+          "index": 72,
+          "x": 909.5,
+          "y": 580
+        }
+      ]
+    },
+    "green-1": {
+      "file": "green/1.svg",
+      "color": "green",
+      "value": "1",
+      "name": "Green One",
+      "sourceLabel": "green 1",
+      "sources": [
+        {
+          "index": 25,
+          "x": 24,
+          "y": 241.6
+        },
+        {
+          "index": 73,
+          "x": 24,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-2": {
+      "file": "green/2.svg",
+      "color": "green",
+      "value": "2",
+      "name": "Green Two",
+      "sourceLabel": "green 2",
+      "sources": [
+        {
+          "index": 26,
+          "x": 104.5,
+          "y": 241.6
+        },
+        {
+          "index": 74,
+          "x": 104.5,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-3": {
+      "file": "green/3.svg",
+      "color": "green",
+      "value": "3",
+      "name": "Green Three",
+      "sourceLabel": "green 3",
+      "sources": [
+        {
+          "index": 27,
+          "x": 185,
+          "y": 241.6
+        },
+        {
+          "index": 75,
+          "x": 185,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-4": {
+      "file": "green/4.svg",
+      "color": "green",
+      "value": "4",
+      "name": "Green Four",
+      "sourceLabel": "green 4",
+      "sources": [
+        {
+          "index": 28,
+          "x": 265.5,
+          "y": 241.6
+        },
+        {
+          "index": 76,
+          "x": 265.5,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-5": {
+      "file": "green/5.svg",
+      "color": "green",
+      "value": "5",
+      "name": "Green Five",
+      "sourceLabel": "green 5",
+      "sources": [
+        {
+          "index": 29,
+          "x": 346,
+          "y": 241.6
+        },
+        {
+          "index": 77,
+          "x": 346,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-6": {
+      "file": "green/6.svg",
+      "color": "green",
+      "value": "6",
+      "name": "Green Six",
+      "sourceLabel": "green 6",
+      "sources": [
+        {
+          "index": 30,
+          "x": 426.5,
+          "y": 241.6
+        },
+        {
+          "index": 78,
+          "x": 426.5,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-7": {
+      "file": "green/7.svg",
+      "color": "green",
+      "value": "7",
+      "name": "Green Seven",
+      "sourceLabel": "green 7",
+      "sources": [
+        {
+          "index": 31,
+          "x": 507,
+          "y": 241.6
+        },
+        {
+          "index": 79,
+          "x": 507,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-8": {
+      "file": "green/8.svg",
+      "color": "green",
+      "value": "8",
+      "name": "Green Eight",
+      "sourceLabel": "green 8",
+      "sources": [
+        {
+          "index": 32,
+          "x": 587.5,
+          "y": 241.6
+        },
+        {
+          "index": 80,
+          "x": 587.5,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-9": {
+      "file": "green/9.svg",
+      "color": "green",
+      "value": "9",
+      "name": "Green Nine",
+      "sourceLabel": "green 9",
+      "sources": [
+        {
+          "index": 33,
+          "x": 668,
+          "y": 241.6
+        },
+        {
+          "index": 81,
+          "x": 668,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-skip": {
+      "file": "green/skip.svg",
+      "color": "green",
+      "value": "skip",
+      "name": "Green Skip",
+      "sourceLabel": "green skip",
+      "sources": [
+        {
+          "index": 34,
+          "x": 748.5,
+          "y": 241.6
+        },
+        {
+          "index": 82,
+          "x": 748.5,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-reverse": {
+      "file": "green/reverse.svg",
+      "color": "green",
+      "value": "reverse",
+      "name": "Green Reverse",
+      "sourceLabel": "green reverse",
+      "sources": [
+        {
+          "index": 35,
+          "x": 829,
+          "y": 241.6
+        },
+        {
+          "index": 83,
+          "x": 829,
+          "y": 692.8
+        }
+      ]
+    },
+    "green-draw-two": {
+      "file": "green/draw-two.svg",
+      "color": "green",
+      "value": "draw-two",
+      "name": "Green Draw Two",
+      "sourceLabel": "green draw2",
+      "sources": [
+        {
+          "index": 36,
+          "x": 909.5,
+          "y": 241.6
+        },
+        {
+          "index": 84,
+          "x": 909.5,
+          "y": 692.8
+        }
+      ]
+    },
+    "blue-1": {
+      "file": "blue/1.svg",
+      "color": "blue",
+      "value": "1",
+      "name": "Blue One",
+      "sourceLabel": "blue 1",
+      "sources": [
+        {
+          "index": 37,
+          "x": 24,
+          "y": 354.4
+        },
+        {
+          "index": 85,
+          "x": 24,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-2": {
+      "file": "blue/2.svg",
+      "color": "blue",
+      "value": "2",
+      "name": "Blue Two",
+      "sourceLabel": "blue 2",
+      "sources": [
+        {
+          "index": 38,
+          "x": 104.5,
+          "y": 354.4
+        },
+        {
+          "index": 86,
+          "x": 104.5,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-3": {
+      "file": "blue/3.svg",
+      "color": "blue",
+      "value": "3",
+      "name": "Blue Three",
+      "sourceLabel": "blue 3",
+      "sources": [
+        {
+          "index": 39,
+          "x": 185,
+          "y": 354.4
+        },
+        {
+          "index": 87,
+          "x": 185,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-4": {
+      "file": "blue/4.svg",
+      "color": "blue",
+      "value": "4",
+      "name": "Blue Four",
+      "sourceLabel": "blue 4",
+      "sources": [
+        {
+          "index": 40,
+          "x": 265.5,
+          "y": 354.4
+        },
+        {
+          "index": 88,
+          "x": 265.5,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-5": {
+      "file": "blue/5.svg",
+      "color": "blue",
+      "value": "5",
+      "name": "Blue Five",
+      "sourceLabel": "blue 5",
+      "sources": [
+        {
+          "index": 41,
+          "x": 346,
+          "y": 354.4
+        },
+        {
+          "index": 89,
+          "x": 346,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-6": {
+      "file": "blue/6.svg",
+      "color": "blue",
+      "value": "6",
+      "name": "Blue Six",
+      "sourceLabel": "blue 6",
+      "sources": [
+        {
+          "index": 42,
+          "x": 426.5,
+          "y": 354.4
+        },
+        {
+          "index": 90,
+          "x": 426.5,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-7": {
+      "file": "blue/7.svg",
+      "color": "blue",
+      "value": "7",
+      "name": "Blue Seven",
+      "sourceLabel": "blue 7",
+      "sources": [
+        {
+          "index": 43,
+          "x": 507,
+          "y": 354.4
+        },
+        {
+          "index": 91,
+          "x": 507,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-8": {
+      "file": "blue/8.svg",
+      "color": "blue",
+      "value": "8",
+      "name": "Blue Eight",
+      "sourceLabel": "blue 8",
+      "sources": [
+        {
+          "index": 44,
+          "x": 587.5,
+          "y": 354.4
+        },
+        {
+          "index": 92,
+          "x": 587.5,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-9": {
+      "file": "blue/9.svg",
+      "color": "blue",
+      "value": "9",
+      "name": "Blue Nine",
+      "sourceLabel": "blue 9",
+      "sources": [
+        {
+          "index": 45,
+          "x": 668,
+          "y": 354.4
+        },
+        {
+          "index": 93,
+          "x": 668,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-skip": {
+      "file": "blue/skip.svg",
+      "color": "blue",
+      "value": "skip",
+      "name": "Blue Skip",
+      "sourceLabel": "blue skip",
+      "sources": [
+        {
+          "index": 46,
+          "x": 748.5,
+          "y": 354.4
+        },
+        {
+          "index": 94,
+          "x": 748.5,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-reverse": {
+      "file": "blue/reverse.svg",
+      "color": "blue",
+      "value": "reverse",
+      "name": "Blue Reverse",
+      "sourceLabel": "blue reverse",
+      "sources": [
+        {
+          "index": 47,
+          "x": 829,
+          "y": 354.4
+        },
+        {
+          "index": 95,
+          "x": 829,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-draw-two": {
+      "file": "blue/draw-two.svg",
+      "color": "blue",
+      "value": "draw-two",
+      "name": "Blue Draw Two",
+      "sourceLabel": "blue draw2",
+      "sources": [
+        {
+          "index": 48,
+          "x": 909.5,
+          "y": 354.4
+        },
+        {
+          "index": 96,
+          "x": 909.5,
+          "y": 805.6
+        }
+      ]
+    },
+    "blue-0": {
+      "file": "blue/0.svg",
+      "color": "blue",
+      "value": "0",
+      "name": "Blue Zero",
+      "sourceLabel": "blue 0",
+      "sources": [
+        {
+          "index": 97,
+          "x": 24,
+          "y": 918.4
+        }
+      ]
+    },
+    "red-0": {
+      "file": "red/0.svg",
+      "color": "red",
+      "value": "0",
+      "name": "Red Zero",
+      "sourceLabel": "red 0",
+      "sources": [
+        {
+          "index": 98,
+          "x": 104.5,
+          "y": 918.4
+        }
+      ]
+    },
+    "yellow-0": {
+      "file": "yellow/0.svg",
+      "color": "yellow",
+      "value": "0",
+      "name": "Yellow Zero",
+      "sourceLabel": "yellow 0",
+      "sources": [
+        {
+          "index": 99,
+          "x": 185,
+          "y": 918.4
+        }
+      ]
+    },
+    "green-0": {
+      "file": "green/0.svg",
+      "color": "green",
+      "value": "0",
+      "name": "Green Zero",
+      "sourceLabel": "green 0",
+      "sources": [
+        {
+          "index": 100,
+          "x": 265.5,
+          "y": 918.4
+        }
+      ]
+    },
+    "wild": {
+      "file": "wild.svg",
+      "color": null,
+      "value": "wild",
+      "name": "Wild",
+      "sourceLabel": "black wild",
+      "sources": [
+        {
+          "index": 101,
+          "x": 346,
+          "y": 918.4
+        },
+        {
+          "index": 102,
+          "x": 426.5,
+          "y": 918.4
+        },
+        {
+          "index": 103,
+          "x": 507,
+          "y": 918.4
+        },
+        {
+          "index": 104,
+          "x": 587.5,
+          "y": 918.4
+        }
+      ]
+    },
+    "wild-draw-four": {
+      "file": "wild-draw-four.svg",
+      "color": null,
+      "value": "wild-draw-four",
+      "name": "Wild Draw Four",
+      "sourceLabel": "black wild4",
+      "sources": [
+        {
+          "index": 105,
+          "x": 668,
+          "y": 918.4
+        },
+        {
+          "index": 106,
+          "x": 748.5,
+          "y": 918.4
+        },
+        {
+          "index": 107,
+          "x": 829,
+          "y": 918.4
+        },
+        {
+          "index": 108,
+          "x": 909.5,
+          "y": 918.4
+        }
+      ]
+    }
+  },
+  "back": {
+    "file": "back.svg",
+    "derived": true,
+    "note": "The supplied sheet contains no card back. back.svg is composed only from primitives of the supplied wild card (border, #121212 field, four-colour oval) and must be replaced if an original back is supplied."
+  }
+}

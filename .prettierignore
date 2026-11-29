@@ -1,0 +1,7 @@
+.next
+node_modules
+public/assets/cards
+supabase/.temp
+playwright-report
+test-results
+.taste-skill

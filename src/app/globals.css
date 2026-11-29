@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens derived from the supplied deck sheet:
+ *   ground  #080808  the sheet's own background
+ *   surface #121212  the wild card's field
+ *   suits   #D6222D #F5D523 #168B53 #1885BC, the four card fields
+ *   card    68 x 100 with a 9-unit corner (13.2% of width) and a 3.4-unit white border
+ * Colour lives on the cards and on the active-colour rim of the table; chrome stays neutral.
+ */
+:root {
+  --ground: #080808;
+  --surface: #121212;
+  --raised: #1c1c1c;
+  --raised-2: #262626;
+  --line: #2a2a2a;
+  --control: #444444;
+  --text: #ffffff;
+  --muted: #b4b4b4;
+  --faint: #949494;
+
+  --red: #d6222d;
+  --yellow: #f5d523;
+  --green: #168b53;
+  --blue: #1885bc;
+  --negative: #ff6b6b;
+  --positive: #3fc07a;
+
+  --radius-panel: 20px;
+  --radius-control: 999px;
+  --radius-chip: 10px;
+  --card-ratio: 68 / 100;
+  --card-radius: 13.2%;
+
+  --gap: 14px;
+  --pad: 22px;
+  --control-h: 40px;
+  --topbar-h: 52px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur: 240ms;
+
+  --shadow-float: 0 18px 40px rgb(0 0 0 / 0.55);
+  --shadow-card: 0 2px 6px rgb(0 0 0 / 0.45);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-raised-2: var(--raised-2);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-uno-red: var(--red);
+  --color-uno-yellow: var(--yellow);
+  --color-uno-green: var(--green);
+  --color-uno-blue: var(--blue);
+  --color-negative: var(--negative);
+  --color-positive: var(--positive);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-panel: var(--radius-panel);
+  --radius-chip: var(--radius-chip);
+}
+
+html {
+  background: var(--ground);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--blue);
+  color: #fff;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.safe-b {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.safe-x {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  transition-duration: 1ms !important;
+  animation-duration: 1ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reduced-motion="system"] *,
+  [data-reduced-motion="system"] *::before,
+  [data-reduced-motion="system"] *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
