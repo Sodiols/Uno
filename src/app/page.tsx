@@ -3,6 +3,10 @@ import { TopBar } from "@/components/layout/TopBar";
 import { ButtonLink } from "@/components/ui/Button";
 import { CardFace } from "@/components/game/CardFace";
 import { JoinCodeForm } from "@/components/lobby/JoinCodeForm";
+import { Footer } from "@/components/layout/Footer";
+import { JsonLd } from "@/components/layout/JsonLd";
+import { Testimonials } from "@/components/layout/Testimonials";
+import { site } from "@/config/site";
 import type { Card } from "@/lib/game/types";
 
 const FAN: Pick<Card, "color" | "value">[] = [
@@ -67,6 +71,28 @@ export default function Home() {
           </div>
         </div>
       </main>
+      <Testimonials />
+      <Footer />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            { "@type": "WebSite", name: site.name, url: site.url, description: site.description },
+            {
+              "@type": "VideoGame",
+              name: site.name,
+              url: site.url,
+              description: site.description,
+              genre: ["Card game", "Party game"],
+              gamePlatform: "Web browser",
+              playMode: ["MultiPlayer", "SinglePlayer"],
+              numberOfPlayers: { "@type": "QuantitativeValue", minValue: 2, maxValue: 10 },
+              offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+              applicationCategory: "Game",
+            },
+          ],
+        }}
+      />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
 import { Providers } from "@/components/layout/Providers";
+import { site } from "@/config/site";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
@@ -8,12 +9,21 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "sw
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["wdth", "opsz"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Classic UNO", template: "%s · Classic UNO" },
-  description: "Classic UNO in the browser: real-time multiplayer rooms, Quick Play and bots, all on the original rules.",
+  metadataBase: new URL(site.url),
+  title: { default: "Classic UNO: play online with friends or bots", template: "%s · Classic UNO" },
+  description: site.description,
+  applicationName: site.name,
+  keywords: site.keywords,
+  category: "games",
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: site.name, locale: "en_US", url: "/", title: site.name, description: site.description },
+  twitter: { card: "summary_large_image", title: site.name, description: site.description },
+  appleWebApp: { capable: true, title: site.shortName, statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false, email: false, address: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#080808",
+  themeColor: site.themeColor,
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

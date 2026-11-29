@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Page } from "@/components/layout/Page";
 import { CreateRoomForm } from "./CreateRoomForm";
 
-export const metadata: Metadata = { title: "Create a room" };
+export const metadata: Metadata = pageMetadata({ title: "Create a private UNO room", description: "Start a private Classic UNO room, share the 6-character code with friends, and fill empty seats with bots. Up to 10 players.", path: "/rooms/create" });
 
 export default function CreateRoomPage() {
   return (

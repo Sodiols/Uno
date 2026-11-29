@@ -49,6 +49,15 @@ Check every face at http://localhost:3000/dev/cards (development only; set `ENAB
 
 `supabase/config.jsonc` mirrors these settings for local development (anonymous sign-ins and confirmations on, redirect URLs set).
 
+## Launch setup: SEO, analytics, contact form
+
+- **Site URL**: set `NEXT_PUBLIC_APP_URL` to the live domain. A bare domain like `weplayuno.vercel.app` is accepted (`https://` is added). It drives canonical URLs, the sitemap, share images and invite links.
+- **SEO** is generated from code: unique titles, descriptions and canonical URLs per page (`src/lib/seo.ts`), `noindex` on private pages, `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest`, favicons (`npm run icons` rebuilds them from the card shape), the share image `/opengraph-image`, and JSON-LD (VideoGame on the home page, FAQPage on `/faq`).
+- **Google Analytics 4**: set `NEXT_PUBLIC_GA_MEASUREMENT_ID`. GA loads only after a visitor accepts the cookie banner, sends a `page_view` on every App Router navigation (match ids are replaced by `/game/[id]`), and is removed again if consent is withdrawn in Settings.
+- **Contact form + Cloudflare Turnstile**: apply `supabase/migrations/20261129010000_contact.sql` (new `contact_messages` table), then create a Turnstile widget at https://dash.cloudflare.com and set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without the secret, production rejects submissions; a honeypot and an IP rate limit (5 an hour) always apply. Read messages in the Supabase table editor.
+- **Testimonials**: add only real quotes from players who ticked "you may quote me" (`contact_messages.may_quote`) to `src/content/testimonials.ts`. The home page section stays hidden while the list is empty.
+- **HTTPS**: Vercel serves HTTPS and redirects HTTP; the app adds `Strict-Transport-Security` in production.
+
 ## Scheduled processing (bots, turn timers, cleanup)
 
 Deadlines and bot moves are stored in `games.turn_deadline` / `games.bot_due_at`. Any connected client nudges `POST /api/games/:id/heartbeat` when they are due, so games progress while someone is watching. For games where every browser has gone away, call the cron endpoint every minute:
@@ -85,6 +94,7 @@ Processing is idempotent (action ids are derived from the game version), so over
 | `npm test` | Vitest: engine, bots, components, PGlite integration + RLS security, bundle secret scan |
 | `npm run test:e2e` | Playwright against the production build (desktop + mobile). Build first. |
 | `npm run cards:extract` / `cards:check` | Card asset extraction / validation |
+| `npm run icons` | Rebuild favicon.ico, Apple and PWA icons from the card shape |
 
 **Testing notes.** Integration and security tests run the real migrations inside PGlite with small stubs for `auth.uid()` and `realtime.*`, so they need no Docker or network. Playwright uses the installed Edge (Windows) or Chrome; set `E2E_CHANNEL=chromium` after `npx playwright install chromium` to use the bundled browser. The two-browser multiplayer spec runs only with `E2E_SUPABASE=1` against a configured project, because it creates real guest users there.
 

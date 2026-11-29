@@ -2,6 +2,8 @@
 import { MotionConfig } from "motion/react";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/Toast";
+import { Analytics } from "./Analytics";
+import { CookieBanner } from "./CookieBanner";
 import { useSettingsSync } from "@/features/settings/useSettingsSync";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useSettings } from "@/stores/settings";
@@ -19,6 +21,8 @@ export function Providers({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion={mode}>
       {children}
       <Toaster />
+      <CookieBanner />
+      <Analytics />
     </MotionConfig>
   );
 }

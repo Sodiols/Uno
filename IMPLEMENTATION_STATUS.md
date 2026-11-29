@@ -29,6 +29,24 @@ Last updated: 2026-11-29.
 | Home, invalid codes, rules page, no sideways scroll | ✅ | Playwright |
 | Lint, typecheck, production build | ✅ | `npm run lint`, `npm run typecheck`, `npm run build` |
 
+## Launch checklist
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Custom 404 (real 404 status, links back) | ✅ | Playwright `seo.spec.ts` |
+| Unique title and meta description on every page | ✅ | Playwright checks all 13 public pages |
+| Share preview image (Open Graph + Twitter card) | ✅ | `/opengraph-image`, drawn from the card art |
+| Alt text on every image | ✅ | No `<img>` without alt on any public page (decorative ones empty) |
+| Internal links (footer link map, FAQ/rules cross-links) | ✅ | Footer on every content page and the 404 |
+| sitemap.xml, robots.txt, manifest, favicon, Apple/PWA icons | ✅ | Playwright |
+| HTTPS | 🟡 | HSTS header in production; HTTPS itself comes from the host (Vercel) |
+| Contact form with Cloudflare Turnstile, honeypot, rate limit | 🟡 | Validation and honeypot tested; needs the contact migration applied and Turnstile keys |
+| Thank-you page after the form | ✅ | `/contact/thanks` (noindex) |
+| Google Analytics with route-change page views, consent-gated | 🟡 | Needs `NEXT_PUBLIC_GA_MEASUREMENT_ID`; verified GA does not load before consent |
+| Privacy policy and cookie consent | ✅ | `/privacy`, banner, Settings toggle |
+| FAQ (with FAQPage structured data) | ✅ | `/faq` |
+| Real testimonials | ⛔ by design | None exist yet; the collection path (opt-in on the contact form) and display slot are ready. Nothing is invented. |
+
 ## Implemented, not verified end to end
 
 | Area | Status | Why |

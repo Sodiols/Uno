@@ -466,3 +466,13 @@ describe("full-game simulation", () => {
     expect(rounds).toBeGreaterThan(40);
   }, 180_000);
 });
+
+describe("config", () => {
+  it("normalizes the app URL with or without a protocol", async () => {
+    const { normalizeUrl } = await import("@/config/env");
+    expect(normalizeUrl("weplayuno.vercel.app")).toBe("https://weplayuno.vercel.app");
+    expect(normalizeUrl("https://weplayuno.vercel.app/")).toBe("https://weplayuno.vercel.app");
+    expect(normalizeUrl("localhost:3000")).toBe("http://localhost:3000");
+    expect(normalizeUrl("")).toBe("http://localhost:3000");
+  });
+});

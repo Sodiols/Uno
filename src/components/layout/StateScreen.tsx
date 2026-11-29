@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { CardBack } from "@/components/game/CardFace";
+import { Footer } from "./Footer";
 import { TopBar } from "./TopBar";
 
 type Kind = "not-configured" | "unauthorized" | "connection" | "custom";
@@ -29,7 +30,7 @@ export function StateScreen({ kind, title, text, children }: { kind: Kind; title
   return (
     <>
       <TopBar />
-      <main id="main" className="safe-x mx-auto grid min-h-[calc(100dvh-var(--topbar-h))] max-w-[640px] place-items-center py-16">
+      <main id="main" className="safe-x mx-auto grid min-h-[70dvh] max-w-[640px] place-items-center py-16">
         <div className="flex flex-col items-center text-center">
           <CardBack width={72} className="-rotate-6" />
           <h1 className="mt-6 font-display text-[28px] font-bold tracking-[-0.02em]">{title ?? c?.title}</h1>
@@ -43,6 +44,7 @@ export function StateScreen({ kind, title, text, children }: { kind: Kind; title
           </div>
         </div>
       </main>
+      <Footer />
     </>
   );
 }

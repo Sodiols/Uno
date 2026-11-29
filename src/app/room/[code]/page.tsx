@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Lobby } from "./Lobby";
 
-export const metadata: Metadata = { title: "Room" };
+export const metadata: Metadata = { title: "Game room", description: "A private Classic UNO room.", robots: { index: false, follow: false } };
 
 export default async function RoomPage({ params }: PageProps<"/room/[code]">) {
   const { code } = await params;

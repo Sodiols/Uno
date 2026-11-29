@@ -6,12 +6,14 @@ import { Range, Segmented, Switch } from "@/components/ui/Choice";
 import { useAuth } from "@/features/authentication/useAuth";
 import { useHydrated } from "@/hooks/useHydrated";
 import { playSound } from "@/lib/sound";
+import { useConsent } from "@/stores/consent";
 import { useSettings } from "@/stores/settings";
 
 export function SettingsForm() {
   const s = useSettings();
   const { user, isGuest } = useAuth();
   const mounted = useHydrated();
+  const consent = useConsent();
   if (!mounted) return <p className="text-muted" role="status">Loading settings…</p>;
   return (
     <div className="flex flex-col gap-4">
@@ -56,6 +58,23 @@ export function SettingsForm() {
         <Button size="sm" variant="ghost" className="mt-3" onClick={() => s.reset()}>
           Restore defaults
         </Button>
+      </Panel>
+      <Panel>
+        <h2 className="text-[16px] font-semibold">Privacy</h2>
+        <div className="mt-2 divide-y divide-line">
+          <Switch
+            label="Analytics cookies"
+            description="Google Analytics, to learn which pages are used. Off removes its cookies."
+            checked={consent.analytics === "granted"}
+            onChange={(v) => consent.set(v ? "granted" : "denied")}
+          />
+        </div>
+        <p className="mt-2 text-[13px] text-muted">
+          <Link href="/privacy" className="text-white underline underline-offset-4">
+            Read the privacy policy
+          </Link>
+          .
+        </p>
       </Panel>
       <Panel>
         <h2 className="text-[16px] font-semibold">Account</h2>

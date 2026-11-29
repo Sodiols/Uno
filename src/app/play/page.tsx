@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { CardFace } from "@/components/game/CardFace";
 import { Page } from "@/components/layout/Page";
 
-export const metadata: Metadata = { title: "Play" };
+export const metadata: Metadata = pageMetadata({ title: "Choose how to play", description: "Pick Quick Play against real people, a private room with friends, or a solo game against bots. Every mode uses the same Classic UNO rules.", path: "/play" });
 
 const OPTIONS = [
   { href: "/play/online", title: "Quick Play", text: "Matched with real players at the table size you pick.", card: { color: "blue", value: "reverse" } as const },

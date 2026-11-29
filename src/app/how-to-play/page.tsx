@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CardFace } from "@/components/game/CardFace";
 import { Page } from "@/components/layout/Page";
 import type { Card } from "@/lib/game/types";
 
-export const metadata: Metadata = { title: "How to play" };
+export const metadata: Metadata = pageMetadata({ title: "How to play UNO: the classic rules", description: "Learn the original UNO rules with every card shown: matching, action cards, wild cards, the Wild Draw Four challenge, calling UNO, two-player play and scoring to 500.", path: "/how-to-play" });
 
 type Face = Pick<Card, "color" | "value">;
 

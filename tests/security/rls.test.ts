@@ -112,3 +112,16 @@ describe("request validation", () => {
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(["avatar", "display_name", "matches_played", "matches_won", "points", "rank", "user_id", "win_rate"]);
   });
 });
+
+describe("contact messages", () => {
+  it("only the server can write or read them", async () => {
+    const id = await t.db.rpc<string>("submit_contact", { p_name: "Ana", p_email: "ana@example.com", p_topic: "feedback", p_message: "Lovely game, thanks!", p_may_quote: true, p_user: null });
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    await denied(t.asUser(g.a, `select * from public.contact_messages`));
+    await denied(t.asUser(null, `select * from public.contact_messages`));
+    await denied(t.asUser(g.a, `select public.submit_contact('x', 'x@y.z', 'general', 'long enough text', false, null)`));
+    await expect(
+      t.db.rpc("submit_contact", { p_name: "Bob", p_email: "bob@example.com", p_topic: "spam", p_message: "hello there friend", p_may_quote: false, p_user: null }),
+    ).rejects.toThrow();
+  });
+});
