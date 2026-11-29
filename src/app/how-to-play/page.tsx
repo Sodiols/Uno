@@ -15,7 +15,7 @@ function Rule({ id, title, cards, children }: { id: string; title: string; cards
     <section id={id} aria-labelledby={`${id}-h`} className="grid gap-5 border-t border-line py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] md:gap-12">
       <div className="flex items-start gap-2">
         {cards.map((c, i) => (
-          <CardFace key={i} card={c} width="clamp(64px, 11vw, 104px)" className={i % 2 ? "rotate-3" : "-rotate-3"} />
+          <CardFace key={i} card={c} width="clamp(64px, 11vw, 104px)" className={i % 2 ? "rotate-3" : "-rotate-3"} lazy />
         ))}
       </div>
       <div>

@@ -1,6 +1,6 @@
-# Classic UNO
+# We Play UNO
 
-A real-time Classic UNO web app: private rooms, Quick Play matchmaking, guests and registered accounts, bots on three levels, and a shared rules engine that enforces the original 108-card rules everywhere. No variants, no house rules.
+A real-time UNO web app on the classic rules: private rooms, Quick Play matchmaking, guests and registered accounts, bots on three levels, and a shared rules engine that enforces the original 108-card rules everywhere. No variants, no house rules.
 
 - **Next.js 16** (App Router, Turbopack), **React 19**, **TypeScript** (strict), **Tailwind CSS 4**
 - **Supabase**: Auth (anonymous + email), Postgres with RLS, Realtime (private broadcast channels + presence)
@@ -25,9 +25,12 @@ The supplied sheet lives at `public/assets/cards/original/source.svg` (a 1000×1
 ```bash
 npm run cards:extract   # writes public/assets/cards/{color}/{value}.svg, wild*.svg, back.svg, manifest.json
 npm run cards:check     # validates without writing
+npm run images          # WebP faces, favicon/app icons (Red Reverse card) and the felt texture
 ```
 
-The extractor checks that each of the 108 groups has a known label, the right suit field colour and the 68×100 border; that duplicate copies are byte-identical; that every number glyph is the same outline in all four colours; and that copy counts match the classic deck. Output is sanitized against an allowlist (only `g/rect/ellipse/circle/path` and geometric attributes). Faces are rendered with `<img>`, never injected into the DOM.
+The game renders the **WebP** faces (`public/assets/cards/webp`, 320×471, near-lossless): a bitmap is far cheaper for the browser to draw and animate than vector art, at about 7 KB per face. The SVGs remain the source of truth.
+
+The extractor checks that each of the 108 groups has a known label, the right suit field colour and the 68×100 border; that duplicate copies are byte-identical; that every number glyph is the same outline in all four colours; and that copy counts match the classic deck. Output is sanitized against an allowlist (only `g/rect/ellipse/circle/path` and geometric attributes). Faces are rendered with `<img>`, never injected into the DOM; game screens preload every face in idle time so drawn cards never appear blank.
 
 **The sheet has no card back.** `back.svg` is derived from the sheet's own wild-card primitives and is flagged `derived: true` in the manifest. Replace it if you have the original back.
 
@@ -52,10 +55,10 @@ Check every face at http://localhost:3000/dev/cards (development only; set `ENAB
 ## Launch setup: SEO, analytics, contact form
 
 - **Site URL**: set `NEXT_PUBLIC_APP_URL` to the live domain. A bare domain like `weplayuno.vercel.app` is accepted (`https://` is added). It drives canonical URLs, the sitemap, share images and invite links.
-- **SEO** is generated from code: unique titles, descriptions and canonical URLs per page (`src/lib/seo.ts`), `noindex` on private pages, `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest`, favicons (`npm run icons` rebuilds them from the card shape), the share image `/opengraph-image`, and JSON-LD (VideoGame on the home page, FAQPage on `/faq`).
+- **SEO** is generated from code: unique titles, descriptions and canonical URLs per page (`src/lib/seo.ts`), `noindex` on private pages, `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest`, favicons from the Red Reverse card (`npm run images`), the share image `/opengraph-image`, and JSON-LD (VideoGame on the home page, FAQPage on `/faq`).
 - **Google Analytics 4**: set `NEXT_PUBLIC_GA_MEASUREMENT_ID`. GA loads only after a visitor accepts the cookie banner, sends a `page_view` on every App Router navigation (match ids are replaced by `/game/[id]`), and is removed again if consent is withdrawn in Settings.
-- **Contact form + Cloudflare Turnstile**: apply `supabase/migrations/20261129010000_contact.sql` (new `contact_messages` table), then create a Turnstile widget at https://dash.cloudflare.com and set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without the secret, production rejects submissions; a honeypot and an IP rate limit (5 an hour) always apply. Read messages in the Supabase table editor.
-- **Testimonials**: add only real quotes from players who ticked "you may quote me" (`contact_messages.may_quote`) to `src/content/testimonials.ts`. The home page section stays hidden while the list is empty.
+- **Contact form (Web3Forms)**: create an access key at https://web3forms.com with the inbox that should receive messages and set `NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY` (public by design). Messages arrive by email; Reply answers the sender. Spam protection: Web3Forms' filter and its `botcheck` honeypot. For Cloudflare Turnstile (Web3Forms Pro): create a widget at https://dash.cloudflare.com, paste the *secret* into Web3Forms (Settings → Captcha → Turnstile) and set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` here.
+- **Testimonials**: add only real quotes from players who ticked "you may quote me" (the emailed message shows `may_quote: yes`) to `src/content/testimonials.ts`. The home page section stays hidden while the list is empty.
 - **HTTPS**: Vercel serves HTTPS and redirects HTTP; the app adds `Strict-Transport-Security` in production.
 
 ## Scheduled processing (bots, turn timers, cleanup)
@@ -94,7 +97,7 @@ Processing is idempotent (action ids are derived from the game version), so over
 | `npm test` | Vitest: engine, bots, components, PGlite integration + RLS security, bundle secret scan |
 | `npm run test:e2e` | Playwright against the production build (desktop + mobile). Build first. |
 | `npm run cards:extract` / `cards:check` | Card asset extraction / validation |
-| `npm run icons` | Rebuild favicon.ico, Apple and PWA icons from the card shape |
+| `npm run images` | Rebuild WebP card faces, favicon/Apple/PWA icons (Red Reverse card) and the felt texture |
 
 **Testing notes.** Integration and security tests run the real migrations inside PGlite with small stubs for `auth.uid()` and `realtime.*`, so they need no Docker or network. Playwright uses the installed Edge (Windows) or Chrome; set `E2E_CHANNEL=chromium` after `npx playwright install chromium` to use the bundled browser. The two-browser multiplayer spec runs only with `E2E_SUPABASE=1` against a configured project, because it creates real guest users there.
 

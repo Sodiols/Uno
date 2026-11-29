@@ -6,11 +6,11 @@ import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
 // Display face: a grotesk with a width axis, set heavy and narrow to sit beside the cards' numerals.
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["wdth", "opsz"], display: "swap" });
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], axes: ["wdth"], display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: "Classic UNO: play online with friends or bots", template: "%s · Classic UNO" },
+  title: { default: "We Play UNO: play UNO online with friends or bots", template: "%s · We Play UNO" },
   description: site.description,
   applicationName: site.name,
   keywords: site.keywords,

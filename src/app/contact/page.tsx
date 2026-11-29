@@ -5,7 +5,7 @@ import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact us",
-  description: "Report a bug, ask about your account, or tell us what you think of Classic UNO. We read every message.",
+  description: "Report a bug, ask about your account, or tell us what you think of We Play UNO. We read every message.",
   path: "/contact",
 });
 

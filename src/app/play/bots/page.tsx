@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/seo";
 import { Page } from "@/components/layout/Page";
 import { BotSetupClient } from "./BotSetupClient";
 
-export const metadata: Metadata = pageMetadata({ title: "Play UNO against bots", description: "Play Classic UNO offline against 1 to 9 bots on easy, normal or hard. No account needed, and your game is saved if you close the tab.", path: "/play/bots" });
+export const metadata: Metadata = pageMetadata({ title: "Play UNO against bots", description: "Play UNO offline against 1 to 9 bots on easy, normal or hard. No account needed, and your game is saved if you close the tab.", path: "/play/bots" });
 
 export default function BotsPage() {
   return (

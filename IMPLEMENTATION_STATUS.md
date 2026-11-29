@@ -40,7 +40,7 @@ Last updated: 2026-11-29.
 | Internal links (footer link map, FAQ/rules cross-links) | ✅ | Footer on every content page and the 404 |
 | sitemap.xml, robots.txt, manifest, favicon, Apple/PWA icons | ✅ | Playwright |
 | HTTPS | 🟡 | HSTS header in production; HTTPS itself comes from the host (Vercel) |
-| Contact form with Cloudflare Turnstile, honeypot, rate limit | 🟡 | Validation and honeypot tested; needs the contact migration applied and Turnstile keys |
+| Contact form via Web3Forms (email to your inbox), honeypot, optional Cloudflare Turnstile | 🟡 | Validation and honeypot tested; needs `NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY`; Turnstile needs Web3Forms Pro |
 | Thank-you page after the form | ✅ | `/contact/thanks` (noindex) |
 | Google Analytics with route-change page views, consent-gated | 🟡 | Needs `NEXT_PUBLIC_GA_MEASUREMENT_ID`; verified GA does not load before consent |
 | Privacy policy and cookie consent | ✅ | `/privacy`, banner, Settings toggle |

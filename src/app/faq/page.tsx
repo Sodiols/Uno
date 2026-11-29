@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "UNO FAQ: rules, rooms, bots and accounts",
-  description: "Answers about playing Classic UNO here: free play, guest accounts, private rooms, bots, the Wild Draw Four challenge, calling UNO, scoring and privacy.",
+  description: "Answers about playing UNO on We Play UNO: free play, guest accounts, private rooms, bots, the Wild Draw Four challenge, calling UNO, scoring and privacy.",
   path: "/faq",
 });
 

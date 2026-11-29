@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 /** A page that sets its own openGraph replaces the inherited one, so the share image is named explicitly. */
-const SHARE_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: "Classic UNO: a fan of cards with the title Classic UNO" };
+const SHARE_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: "We Play UNO: a fan of UNO cards with the title We Play UNO" };
 
 /**
  * Per-page metadata: a unique title, a description, a canonical URL and matching social tags.

@@ -77,6 +77,7 @@ test.describe("SEO and launch checks", () => {
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Write at least 10 characters.")).toBeVisible();
     await expect(page.getByText("Enter a valid email so we can reply.")).toBeVisible();
-    expect(await page.locator('input[tabindex="-1"]').count()).toBe(1); // honeypot
+    expect(await page.locator('input[name="botcheck"]').count()).toBe(1); // Web3Forms honeypot
+    expect(await page.locator('input[name="access_key"]').count()).toBe(1);
   });
 });

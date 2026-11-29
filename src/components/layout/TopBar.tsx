@@ -21,7 +21,7 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-40 bg-ground/95">
       <div className="safe-x mx-auto flex h-[var(--topbar-h)] max-w-[1180px] items-center justify-between gap-4">
-        <Link href="/" aria-label="Classic UNO home" className="rounded-md">
+        <Link href="/" aria-label="We Play UNO home" className="rounded-md">
           <Wordmark size={22} />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">

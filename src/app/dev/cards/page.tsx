@@ -16,7 +16,7 @@ export default function CardsSheet() {
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-4">
         {faces.map(([key, f]) => (
           <li key={key} className="flex flex-col items-center gap-2 rounded-[14px] bg-surface p-3 text-center">
-            <CardFace card={{ color: f.color, value: f.value } as Card} width={84} />
+            <CardFace card={{ color: f.color, value: f.value } as Card} width={84} lazy />
             <span className="text-[13px] font-medium">{f.name}</span>
             <code className="text-[11px] text-muted">{key}</code>
             <span className="num text-[11px] text-faint">source #{f.sources.map((s) => s.index).join(", #")}</span>

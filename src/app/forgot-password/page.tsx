@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ForgotForm } from "@/components/auth/AuthForms";
 import { Page } from "@/components/layout/Page";
 
-export const metadata: Metadata = pageMetadata({ title: "Reset your password", description: "Request a link to reset the password of your Classic UNO account.", path: "/forgot-password", noindex: true });
+export const metadata: Metadata = pageMetadata({ title: "Reset your password", description: "Request a link to reset the password of your We Play UNO account.", path: "/forgot-password", noindex: true });
 
 export default function Route() {
   return (

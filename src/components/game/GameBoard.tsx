@@ -6,7 +6,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { COLOR_LABEL, TURN_SECONDS } from "@/lib/game/constants";
-import { cardName } from "@/lib/game/deck";
+import { assetKey, cardName, createDeck } from "@/lib/game/deck";
 import { playableIds } from "@/lib/game/projections";
 import { isDrawFourLegal } from "@/lib/game/rules";
 import type { Card, CardColor, GameEvent } from "@/lib/game/types";
@@ -18,9 +18,6 @@ import { ChallengeDialog, ColorPicker, MatchDialog, RevealDialog, RoundDialog, S
 import { Hand, sortHand } from "./Hand";
 import { Seat, type Burst } from "./Seat";
 import type { BoardProps } from "./types";
-
-/** Fine fibre noise for the felt, generated in SVG (no image files). */
-const FELT = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
 
 /** A stable, slightly untidy angle per physical card, so the discard pile looks hand-dropped. */
 function tilt(id: string): number {
@@ -89,6 +86,13 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
   const [scores, setScores] = useState(false);
   const [revealSeen, setRevealSeen] = useState<number | null>(null);
   const [unoArmed, setUnoArmed] = useState(false);
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 300));
+    const id = idle(() => {
+      for (const c of createDeck()) if (c.id.endsWith("-1")) new Image().src = `/assets/cards/webp/${assetKey(c)}.webp`;
+    });
+    return () => (window.cancelIdleCallback ?? window.clearTimeout)(id as number);
+  }, []);
 
   // Per-version UI state resets during render (React's "adjust state on prop change" pattern).
   const [drag, setDrag] = useState<{ kind: "hand" | "draw"; card: Card | null; w: number; over: boolean; parked: boolean } | null>(null);
@@ -325,7 +329,8 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
               className="relative h-full w-full overflow-hidden rounded-[36px] md:rounded-[50%]"
               style={{ background: "radial-gradient(ellipse at 50% 42%, #23864f 0%, #17683c 42%, #0d4527 100%)", boxShadow: "inset 0 0 0 2px rgb(0 0 0 / 0.4), inset 0 10px 40px rgb(0 0 0 / 0.55)" }}
             >
-              <div className="absolute inset-0 opacity-[0.22] mix-blend-overlay" style={{ backgroundImage: FELT }} />
+              {/* Felt fibre: a small pre-rendered tile (scripts/build-images.mjs), not a live SVG filter. */}
+              <div className="absolute inset-0 opacity-[0.16]" style={{ backgroundImage: "url(/assets/felt.webp)", backgroundSize: "160px 160px" }} />
               <div className="absolute inset-[7%] rounded-[inherit] border-2 border-white/10" />
             </div>
           </div>

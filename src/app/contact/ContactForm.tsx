@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { Panel } from "@/components/layout/Page";
 import { Button } from "@/components/ui/Button";
 import { Field, FormError } from "@/components/ui/Field";
 import { Turnstile, turnstileEnabled } from "@/components/ui/Turnstile";
 import { useAuth } from "@/features/authentication/useAuth";
-import { api } from "@/features/multiplayer/api";
 import { emailSchema } from "@/lib/validation/api";
+
+const ACCESS_KEY = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY;
 
 const TOPICS = [
   { value: "general", label: "General question" },
@@ -17,8 +18,14 @@ const TOPICS = [
   { value: "account", label: "My account or data" },
 ] as const;
 
+/**
+ * Sends through Web3Forms from the browser (their free plan allows client-side submissions only).
+ * The access key is public by design. Spam protection: Web3Forms' own filter, its "botcheck"
+ * honeypot, and Cloudflare Turnstile when a site key is set (Web3Forms Pro verifies the token).
+ */
 export function ContactForm() {
   const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
   const { profile, user } = useAuth();
   const ids = { topic: useId(), message: useId(), quote: useId() };
   const [name, setName] = useState<string | null>(null);
@@ -26,7 +33,6 @@ export function ContactForm() {
   const [topic, setTopic] = useState<(typeof TOPICS)[number]["value"]>("general");
   const [message, setMessage] = useState("");
   const [mayQuote, setMayQuote] = useState(false);
-  const [website, setWebsite] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [reset, setReset] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -37,10 +43,12 @@ export function ContactForm() {
   // Prefill from the account until the visitor types their own.
   const nameValue = name ?? profile?.display_name ?? "";
   const emailValue = email ?? (user?.email || "");
+  const topicLabel = TOPICS.find((t) => t.value === topic)!.label;
 
   return (
     <Panel>
       <form
+        ref={form}
         noValidate
         className="flex flex-col gap-6"
         onSubmit={async (e) => {
@@ -51,29 +59,38 @@ export function ContactForm() {
           if (message.trim().length < 10) errs.message = "Write at least 10 characters.";
           setFieldErr(errs);
           if (Object.keys(errs).length) return;
+          if (!ACCESS_KEY) return setErr("The contact form is not set up yet. Please try again later.");
           if (turnstileEnabled && !token) return setErr("Please complete the spam check.");
           setBusy(true);
           setErr(null);
           try {
-            await api("/api/contact", { body: { name: nameValue.trim(), email: emailValue.trim(), topic, message: message.trim(), mayQuote, token: token ?? undefined, website } });
+            const res = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { Accept: "application/json" }, body: new FormData(form.current!) });
+            const data = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string; body?: { message?: string } };
+            if (!res.ok || !data.success) throw new Error(res.status === 429 ? "Too many messages right now. Please try again in a few minutes." : "Your message could not be sent. Please try again.");
             router.push(`/contact/thanks?topic=${topic}`);
           } catch (x) {
-            setErr(x instanceof Error ? x.message : "Your message could not be sent.");
+            setErr(x instanceof TypeError ? "You appear to be offline. Check your connection and try again." : x instanceof Error ? x.message : "Your message could not be sent.");
             setReset((r) => r + 1);
             setToken(null);
             setBusy(false);
           }
         }}
       >
+        <input type="hidden" name="access_key" value={ACCESS_KEY ?? ""} />
+        <input type="hidden" name="subject" value={`[We Play UNO] ${topicLabel} from ${nameValue.trim() || "a visitor"}`} />
+        <input type="hidden" name="from_name" value="We Play UNO" />
+        <input type="hidden" name="may_quote" value={mayQuote ? "yes: may quote as a testimonial" : "no"} />
+        <input type="hidden" name="account" value={user ? (user.is_anonymous ? "guest" : "registered") : "not signed in"} />
+
         <div className="grid gap-6 sm:grid-cols-2">
-          <Field label="Your name" autoComplete="name" maxLength={80} value={nameValue} onChange={(e) => setName(e.target.value)} error={fieldErr.name} />
-          <Field label="Email" type="email" autoComplete="email" maxLength={254} value={emailValue} onChange={(e) => setEmail(e.target.value)} error={fieldErr.email} hint="Only used to reply to you." />
+          <Field label="Your name" name="name" autoComplete="name" maxLength={80} value={nameValue} onChange={(e) => setName(e.target.value)} error={fieldErr.name} />
+          <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} value={emailValue} onChange={(e) => setEmail(e.target.value)} error={fieldErr.email} hint="Only used to reply to you." />
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor={ids.topic} className="text-sm font-medium">
             Topic
           </label>
-          <select id={ids.topic} value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)} className="h-11 rounded-[12px] bg-raised px-3 text-[15px] ring-1 ring-line focus:ring-2 focus:ring-white">
+          <select id={ids.topic} name="topic" value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)} className="h-11 rounded-[12px] bg-raised px-3 text-[15px] ring-1 ring-line focus:ring-2 focus:ring-white">
             {TOPICS.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -87,6 +104,7 @@ export function ContactForm() {
           </label>
           <textarea
             id={ids.message}
+            name="message"
             rows={6}
             maxLength={4000}
             value={message}
@@ -107,13 +125,8 @@ export function ContactForm() {
             <span>You may quote this message on the site with my first name.</span>
           </label>
         ) : null}
-        {/* Honeypot: hidden from people and assistive technology; bots that fill it are dropped. */}
-        <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-          <label>
-            Website
-            <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
-          </label>
-        </div>
+        {/* Web3Forms honeypot: hidden from people and assistive technology; submissions with it ticked are dropped. */}
+        <input type="checkbox" name="botcheck" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
         <Turnstile onToken={onToken} resetKey={reset} />
         <FormError>{err}</FormError>
         <div className="flex flex-wrap items-center gap-4">

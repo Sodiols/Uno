@@ -14,7 +14,10 @@ declare global {
   }
 }
 
-/** Cloudflare Turnstile widget. Renders nothing when no site key is configured. */
+/**
+ * Cloudflare Turnstile widget. Rendered inside a form, it adds the hidden "cf-turnstile-response"
+ * field that Web3Forms (Pro) verifies. Renders nothing when no site key is configured.
+ */
 export function Turnstile({ onToken, resetKey }: { onToken: (token: string | null) => void; resetKey: number }) {
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);

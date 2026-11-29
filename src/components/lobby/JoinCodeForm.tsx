@@ -38,7 +38,7 @@ export function JoinCodeForm({ compact = false }: { compact?: boolean }) {
           placeholder="K7QX2M"
           aria-invalid={err ? true : undefined}
           aria-describedby={err ? `${id}-err` : undefined}
-          className="num h-11 w-full min-w-0 rounded-full bg-raised px-4 text-[16px] font-semibold tracking-[0.12em] text-white uppercase placeholder:font-normal placeholder:tracking-[0.12em] placeholder:text-faint outline-none ring-1 ring-line focus:ring-2 focus:ring-white"
+          className="num h-11 w-full min-w-0 rounded-full bg-raised px-4 text-[16px] font-semibold tracking-[0.08em] text-white uppercase placeholder:font-normal placeholder:tracking-[0.04em] placeholder:text-faint outline-none ring-1 ring-line focus:ring-2 focus:ring-white"
         />
         <Button type="submit" variant="secondary" size="md" className="h-11">
           Join

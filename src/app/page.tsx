@@ -1,35 +1,29 @@
 import Link from "next/link";
 import { TopBar } from "@/components/layout/TopBar";
 import { ButtonLink } from "@/components/ui/Button";
-import { CardFace } from "@/components/game/CardFace";
 import { JoinCodeForm } from "@/components/lobby/JoinCodeForm";
 import { Footer } from "@/components/layout/Footer";
+import { HeroTable } from "@/components/layout/HeroTable";
 import { JsonLd } from "@/components/layout/JsonLd";
 import { Testimonials } from "@/components/layout/Testimonials";
 import { site } from "@/config/site";
-import type { Card } from "@/lib/game/types";
 
-const FAN: Pick<Card, "color" | "value">[] = [
-  { color: "blue", value: "7" },
-  { color: "green", value: "reverse" },
-  { color: "yellow", value: "skip" },
-  { color: null, value: "wild" },
-  { color: "red", value: "draw-two" },
-  { color: null, value: "wild-draw-four" },
-  { color: "red", value: "0" },
-];
+const FACTS = ["Free", "No download", "2 to 10 players", "Original rules"];
 
 export default function Home() {
   return (
     <>
       <TopBar />
-      <main id="main" className="safe-x mx-auto grid min-h-[calc(100dvh-var(--topbar-h))] w-full max-w-[1180px] overflow-x-clip items-center gap-10 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] md:py-0">
-        <div className="order-2 md:order-1">
-          <h1 className="font-display text-[44px] font-extrabold leading-[0.95] tracking-[-0.035em] md:text-[clamp(56px,6vw,84px)]" style={{ fontStretch: "80%" }}>
-            Classic UNO, dealt in your browser
+      <main
+        id="main"
+        className="safe-x mx-auto grid w-full max-w-[1180px] items-center gap-8 pb-12 pt-6 md:min-h-[calc(100dvh-var(--topbar-h))] md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12 md:py-10"
+      >
+        <div>
+          <h1 className="max-w-[14ch] font-display text-[clamp(40px,10.5vw,52px)] font-extrabold leading-[1.02] tracking-[-0.03em] md:text-[clamp(48px,5vw,68px)]">
+            Play UNO with anyone
           </h1>
-          <p className="mt-5 max-w-[44ch] text-[17px] text-muted">
-            The original 108-card game and its rules, nothing added. Play friends in a private room, strangers in Quick Play, or bots on your own.
+          <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-muted">
+            Real-time games with friends in a private room, with strangers in Quick Play, or on your own against bots. The original 108-card rules, anywhere, right in your browser.
           </p>
           <div className="mt-8 flex flex-wrap gap-2.5">
             <ButtonLink href="/play/online" variant="primary" size="lg">
@@ -42,33 +36,18 @@ export default function Home() {
               Create room
             </ButtonLink>
           </div>
-          <div className="mt-8 max-w-sm">
+          <div className="mt-7 max-w-[380px]">
             <JoinCodeForm compact />
           </div>
-          <p className="mt-8 text-[14px] text-muted">
-            New to it?{" "}
+          <p className="mt-7 text-[14px] text-muted">
+            {FACTS.join(" · ")} ·{" "}
             <Link href="/how-to-play" className="text-white underline decoration-[#555] underline-offset-4 hover:decoration-white">
-              Read the rules
+              How to play
             </Link>
-            , each card shown.
           </p>
         </div>
-        <div className="order-1 flex justify-center md:order-2" aria-hidden>
-          <div className="relative h-[clamp(200px,42vw,460px)] w-full max-w-[600px]">
-            {FAN.map((c, i) => {
-              const mid = (FAN.length - 1) / 2;
-              const angle = (i - mid) * 9;
-              return (
-                <div
-                  key={i}
-                  className="absolute bottom-0 left-1/2 origin-[50%_120%]"
-                  style={{ transform: `translateX(-50%) translateX(${(i - mid) * 11}%) rotate(${angle}deg) translateY(${Math.abs(i - mid) * 3}%)` }}
-                >
-                  <CardFace card={c} width="clamp(110px, 22vw, 240px)" decorative />
-                </div>
-              );
-            })}
-          </div>
+        <div className="mx-auto w-full max-w-[420px] md:max-w-none">
+          <HeroTable />
         </div>
       </main>
       <Testimonials />

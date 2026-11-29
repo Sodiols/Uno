@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/AuthForms";
 import { Page } from "@/components/layout/Page";
 
-export const metadata: Metadata = pageMetadata({ title: "Sign in", description: "Sign in to your Classic UNO account to keep your stats, match history and settings across devices.", path: "/login" });
+export const metadata: Metadata = pageMetadata({ title: "Sign in", description: "Sign in to your We Play UNO account to keep your stats, match history and settings across devices.", path: "/login" });
 
 export default function Route() {
   return (

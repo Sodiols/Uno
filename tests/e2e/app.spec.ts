@@ -7,7 +7,7 @@ const noHorizontalScroll = async (page: Page) => {
 
 test("home offers every way in and has no sideways scroll", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Classic UNO");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Play UNO");
   const main = page.getByRole("main");
   for (const name of ["Play online", "Play vs bots", "Create room"]) await expect(main.getByRole("link", { name })).toBeVisible();
   await expect(page.getByLabel("Have a room code?")).toBeVisible();

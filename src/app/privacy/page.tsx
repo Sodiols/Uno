@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy policy and cookies",
-  description: "What Classic UNO stores, why, who processes it, how long it is kept, which cookies are used, and how to delete your data.",
+  description: "What We Play UNO stores, why, who processes it, how long it is kept, which cookies are used, and how to delete your data.",
   path: "/privacy",
 });
 
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
             <strong>Matches:</strong> the moves, hands and results needed to run and score each game, and the time you were last connected (to keep your seat and cover it with a bot if you drop out).
           </li>
           <li>
-            <strong>Contact messages:</strong> your name, email and message, and whether you allowed us to quote you.
+            <strong>Contact messages:</strong> your name, email and message, and whether you allowed us to quote you. They are delivered to our inbox by email and are not stored in the game database.
           </li>
           <li>
             <strong>Security:</strong> short-lived counters keyed by account or IP address to stop spam and abuse.
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
       </Section>
       <Section id="who" title="Who processes it">
         <p>
-          Game and account data is stored with <strong>Supabase</strong> (database and sign-in). The site is served by our hosting provider. Spam protection on the contact form uses <strong>Cloudflare Turnstile</strong>. If you accept analytics,{" "}
+          Game and account data is stored with <strong>Supabase</strong> (database and sign-in). The site is served by our hosting provider. The contact form is delivered by <strong>Web3Forms</strong>, which filters spam and may use <strong>Cloudflare Turnstile</strong> to check you are human. If you accept analytics,{" "}
           <strong>Google Analytics</strong> receives anonymised usage data. We do not sell data or use it for advertising.
         </p>
       </Section>
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
         </ul>
       </Section>
       <Section id="retention" title="How long we keep it">
-        <p>Account, statistics and match history: until you delete your account. Contact messages: up to 12 months. Abuse counters: about a day. Guest accounts you no longer use may be removed after a long period of inactivity.</p>
+        <p>Account, statistics and match history: until you delete your account. Contact messages: kept in our email inbox for up to 12 months. Abuse counters: about a day. Guest accounts you no longer use may be removed after a long period of inactivity.</p>
       </Section>
       <Section id="rights" title="Your choices and rights">
         <p>

@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/seo";
 import { Page } from "@/components/layout/Page";
 import { SettingsForm } from "./SettingsForm";
 
-export const metadata: Metadata = pageMetadata({ title: "Settings", description: "Sound, motion, card and confirmation settings for Classic UNO.", path: "/settings", noindex: true });
+export const metadata: Metadata = pageMetadata({ title: "Settings", description: "Sound, motion, card and confirmation settings for We Play UNO.", path: "/settings", noindex: true });
 
 export default function SettingsPage() {
   return (

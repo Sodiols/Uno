@@ -4,7 +4,7 @@ import { Page } from "@/components/layout/Page";
 import { ButtonLink } from "@/components/ui/Button";
 import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = pageMetadata({ title: "Message sent", description: "Thanks for writing to Classic UNO.", path: "/contact/thanks", noindex: true });
+export const metadata: Metadata = pageMetadata({ title: "Message sent", description: "Thanks for writing to We Play UNO.", path: "/contact/thanks", noindex: true });
 
 export default async function ThanksPage({ searchParams }: PageProps<"/contact/thanks">) {
   const { topic } = await searchParams;

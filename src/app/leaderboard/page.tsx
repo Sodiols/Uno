@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/seo";
 import { Page } from "@/components/layout/Page";
 import { LeaderboardTable } from "./LeaderboardTable";
 
-export const metadata: Metadata = pageMetadata({ title: "UNO leaderboard", description: "The top online Classic UNO players ranked by matches won, then win rate and points. Bot games never count.", path: "/leaderboard" });
+export const metadata: Metadata = pageMetadata({ title: "UNO leaderboard", description: "The top online UNO players on We Play UNO, ranked by matches won, then win rate and points. Bot games never count.", path: "/leaderboard" });
 
 export default function LeaderboardPage() {
   return (

@@ -35,7 +35,7 @@ export function Footer() {
     <footer className="mt-16 border-t border-line">
       <div className="safe-x mx-auto grid max-w-[1180px] gap-10 py-12 sm:grid-cols-[1.2fr_repeat(3,1fr)]">
         <div>
-          <Link href="/" aria-label="Classic UNO home" className="inline-block rounded-md">
+          <Link href="/" aria-label="We Play UNO home" className="inline-block rounded-md">
             <Wordmark size={20} />
           </Link>
           <p className="mt-3 max-w-[30ch] text-[14px] text-muted">The original 108-card rules, online with friends or offline against bots.</p>
