@@ -75,9 +75,10 @@ function describe(e: GameEvent, name: (id: string) => string, meId: string | nul
 
 export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, feed, connection, onLeave, onPlayAgain, playAgainLabel, onOwnerGive }: BoardProps) {
   const settings = useSettings();
-  // For-fun tools belong to the owner's own offline games; online matches stay server-judged.
+  // For-fun tools belong to the owner's own seat. Online, the server re-checks the account and
+  // only ever swaps cards in the seat that account holds.
   const owner = useOwnerMode();
-  const ownerTools = owner && mode === "local" && Boolean(onOwnerGive);
+  const ownerTools = owner && Boolean(onOwnerGive);
   const meId = me?.playerId ?? null;
   const myTurn = view.actorId !== null && view.actorId === meId;
   const playable = useMemo(() => (me ? playableIds(view, me) : new Set<string>()), [view, me]);
@@ -653,7 +654,15 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
         ) : null}
       </Dialog>
       {ownerTools ? (
-        <OwnerCards open={ownerOpen} onOpenChange={setOwnerOpen} top={view.topCard} activeColor={view.activeColor} handCount={me?.hand.length ?? 0} onGive={(face, replace) => onOwnerGive?.(face, replace)} />
+        <OwnerCards
+          open={ownerOpen}
+          onOpenChange={setOwnerOpen}
+          top={view.topCard}
+          activeColor={view.activeColor}
+          hand={me?.hand ?? []}
+          online={mode === "online"}
+          onGive={(face, giveMode, cardId) => onOwnerGive?.(face, giveMode, cardId)}
+        />
       ) : null}
       <Dialog open={confirmLeave} onOpenChange={setConfirmLeave} title={mode === "online" ? "Forfeit the match?" : "Leave this game?"} description={mode === "online" ? "Your seat is given up and the match counts as a loss. Other players carry on." : "Your game is saved on this device. You can resume it from Play vs bots."}>
         <div className="flex gap-2.5">

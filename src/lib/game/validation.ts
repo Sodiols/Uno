@@ -24,3 +24,16 @@ export const actionRequestSchema = z.object({
   action: clientActionSchema,
 });
 export type ActionRequest = z.infer<typeof actionRequestSchema>;
+
+/** Owner-only card gift. The server checks the account's email before this is ever applied. */
+export const ownerGiveRequestSchema = z.object({
+  actionId: z.uuid(),
+  expectedVersion: z.number().int().positive(),
+  face: z.object({
+    color: colorSchema.nullable(),
+    value: z.enum(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "skip", "reverse", "draw-two", "wild", "wild-draw-four"]),
+  }),
+  mode: z.enum(["swap", "replace-hand", "add"]),
+  cardId: cardId.optional(),
+});
+export type OwnerGiveRequest = z.infer<typeof ownerGiveRequestSchema>;

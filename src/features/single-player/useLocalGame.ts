@@ -5,7 +5,7 @@ import type { SeatMeta } from "@/components/game/types";
 import { AVATARS } from "@/components/ui/Avatar";
 import { BOT_NAMES, botAction, botDelay, emptyMemory, observe, type BotLevel, type BotMemory } from "@/lib/game/bots";
 import { actorIndex, applyAction, createMatch } from "@/lib/game/engine";
-import { ownerSwap, type OwnerFace } from "@/lib/game/owner";
+import { ownerSwap, type OwnerFace, type OwnerGiveMode } from "@/lib/game/owner";
 import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/projections";
 import { parseState } from "@/lib/game/serialization";
 import { secureRng } from "@/lib/game/shuffle";
@@ -149,12 +149,18 @@ export function useLocalGame() {
 
   const act = useCallback((a: GameAction) => commit(YOU, a), [commit]);
   /** Owner-only: hold any card. Offline games live in this browser, so nothing else can check it. */
-  const ownerGive = useCallback((face: OwnerFace, replace: boolean) => {
+  const ownerGive = useCallback((face: OwnerFace, mode: OwnerGiveMode, cardId?: string) => {
     const cur = saveRef.current;
     if (!cur) return;
-    const next = ownerSwap(cur.state, YOU, face, replace);
+    const next = ownerSwap(cur.state, YOU, face, mode, cardId);
     if (!next) {
-      toast(replace ? "That card is already all you hold." : "That card is already in your hand.");
+      toast(
+        mode === "swap"
+          ? "Pick a different card to swap — that one is already in that spot."
+          : mode === "replace-hand"
+            ? "That card is already all you hold."
+            : "That card is already in your hand.",
+      );
       return;
     }
     const saved: LocalSave = { ...cur, state: next };

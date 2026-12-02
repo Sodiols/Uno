@@ -11,7 +11,7 @@ import { useOnlineGame } from "@/features/multiplayer/useOnlineGame";
 export function OnlineGameScreen({ gameId }: { gameId: string }) {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const { snap, error, feed, busy, connection, act } = useOnlineGame(gameId, user?.id ?? null);
+  const { snap, error, feed, busy, connection, act, ownerGive } = useOnlineGame(gameId, user?.id ?? null);
 
   if (!isSupabaseConfigured()) return <StateScreen kind="not-configured" />;
   if (!loading && !user) return <StateScreen kind="unauthorized" />;
@@ -34,6 +34,7 @@ export function OnlineGameScreen({ gameId }: { gameId: string }) {
       me={snap.me}
       seats={snap.seats}
       onAction={(a) => void act(a)}
+      onOwnerGive={(face, giveMode, cardId) => void ownerGive(face, giveMode, cardId)}
       busy={busy}
       deadline={snap.deadline}
       feed={feed}

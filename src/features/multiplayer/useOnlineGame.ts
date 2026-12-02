@@ -3,6 +3,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SeatMeta } from "@/components/game/types";
 import { toast } from "@/components/ui/Toast";
+import type { OwnerFace, OwnerGiveMode } from "@/lib/game/owner";
 import type { PrivateView, PublicView } from "@/lib/game/projections";
 import type { GameAction, GameEvent } from "@/lib/game/types";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -188,6 +189,25 @@ export function useOnlineGame(gameId: string, userId: string | null) {
     [busy, snap, gameId, refresh],
   );
 
+  // Owner-only hand swap in our own seat; the server verifies the account before applying it.
+  const ownerGive = useCallback(
+    async (face: OwnerFace, mode: OwnerGiveMode, cardId?: string) => {
+      if (busy || !snap) return;
+      setBusy(true);
+      try {
+        await api(`/api/games/${gameId}/owner`, { body: { actionId: crypto.randomUUID(), expectedVersion: version.current, face, mode, cardId } });
+        await refresh();
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) toast("The table moved on. You're up to date now.");
+        else toast(e instanceof Error ? e.message : "That did not work.", "error");
+        await refresh();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, snap, gameId, refresh],
+  );
+
   const seats = snap ? Object.fromEntries(Object.entries(snap.seats).map(([k, s]) => [k, s.isBot ? s : { ...s, connected: online.size ? online.has(k) || Boolean(s.connected) : s.connected }])) : {};
-  return { snap: snap ? { ...snap, seats } : null, error, feed, busy, connection, act, refresh };
+  return { snap: snap ? { ...snap, seats } : null, error, feed, busy, connection, act, ownerGive, refresh };
 }

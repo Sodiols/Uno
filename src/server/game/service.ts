@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { botAction, botDelay, emptyMemory, observe, type BotLevel, type BotMemory } from "@/lib/game/bots";
 import { TURN_SECONDS } from "@/lib/game/constants";
-import { actorIndex, applyAction, createMatch } from "@/lib/game/engine";
+import { actorIndex, applyAction, assertInvariants, createMatch } from "@/lib/game/engine";
+import { ownerSwap, type OwnerFace, type OwnerGiveMode } from "@/lib/game/owner";
 import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/projections";
 import { parseState } from "@/lib/game/serialization";
 import { secureRng } from "@/lib/game/shuffle";
 import type { Actor, GameAction, GameEvent, GameState, Rng } from "@/lib/game/types";
 import type { Db } from "@/server/db";
+import { isOwnerUser } from "@/server/owner";
 
 /** Seconds a disconnected player keeps their seat before a server bot plays for them. */
 export const DISCONNECT_GRACE_SECONDS = 45;
@@ -208,6 +210,43 @@ export async function submitAction(
   if (me.controller === "takeover") await db.rpc("set_controller", { p_game: gameId, p_key: me.player_key, p_controller: "human" });
   loaded.players = loaded.players.map((p) => (p.player_key === me.player_key ? { ...p, controller: "human" } : p));
   return commitStep(db, loaded, state, { kind: "player", id: me.player_key }, req.action, req.actionId, userId, rng);
+}
+
+/**
+ * The owner's for-fun hand swap, applied to their own seat only. The account is checked here from
+ * the session's user id, so a client can never claim to be the owner, and the change is committed
+ * with the same compare-and-swap as a normal action.
+ */
+export async function ownerGive(
+  db: Db,
+  gameId: string,
+  userId: string,
+  req: { actionId: string; expectedVersion: number; face: OwnerFace; mode: OwnerGiveMode; cardId?: string },
+  rng: Rng = secureRng,
+): Promise<ServiceResult> {
+  if (!(await isOwnerUser(userId))) return fail(403, "NOT_OWNER", "This tool belongs to the owner account.");
+  const got = await load(db, gameId, req.actionId);
+  if (!got) return fail(404, "NOT_FOUND", "Game not found.");
+  const { loaded, state } = got;
+  if (loaded.prior) return { ok: true, data: { version: Number(loaded.prior.version) } };
+  const me = loaded.players.find((p) => p.user_id === userId);
+  if (!me) return fail(403, "NOT_A_PLAYER", "Only seated players can act.");
+  if (loaded.game.status !== "active") return fail(409, "MATCH_OVER", "The match is over.", state.version);
+  if (state.version !== req.expectedVersion) return fail(409, "VERSION_CONFLICT", "The game moved on; your view has been refreshed.", state.version);
+  const next = ownerSwap(state, me.player_key, req.face, req.mode, req.cardId);
+  if (!next)
+    return fail(
+      422,
+      "NO_CHANGE",
+      req.mode === "swap"
+        ? "Pick a different card to swap — that change would do nothing."
+        : req.mode === "replace-hand"
+          ? "That card is already all you hold."
+          : "That card is already in your hand.",
+      state.version,
+    );
+  assertInvariants(next);
+  return commitState(db, loaded, state, next, [], req.actionId, userId, rng);
 }
 
 /**

@@ -2,9 +2,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { cardName } from "@/lib/game/deck";
 import { ACTION_VALUES, COLORS, COLOR_LABEL, NUMBER_VALUES } from "@/lib/game/constants";
-import type { OwnerFace } from "@/lib/game/owner";
+import { cardName } from "@/lib/game/deck";
+import type { OwnerFace, OwnerGiveMode } from "@/lib/game/owner";
 import { canPlayOn } from "@/lib/game/rules";
 import type { Card, CardColor, CardValue } from "@/lib/game/types";
 import { CardFace } from "./CardFace";
@@ -16,54 +16,120 @@ const GROUPS: { color: CardColor | null; label: string; values: CardValue[] }[] 
   { color: null, label: "Wild", values: ["wild", "wild-draw-four"] },
 ];
 
-/** Owner-only card picker for offline games: tap a face to hold it, then play it. */
+const MODES: { value: OwnerGiveMode; label: string }[] = [
+  { value: "swap", label: "Swap one card" },
+  { value: "replace-hand", label: "Replace my hand" },
+  { value: "add", label: "Add to my hand" },
+];
+
+/** Owner-only card picker: swap one card, replace the hand, or add a card — then play it. */
 export function OwnerCards({
   open,
   onOpenChange,
   top,
   activeColor,
-  handCount,
+  hand,
+  online = false,
   onGive,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   top: Card;
   activeColor: CardColor | null;
-  handCount: number;
-  onGive: (face: OwnerFace, replace: boolean) => void;
+  hand: Card[];
+  online?: boolean;
+  onGive: (face: OwnerFace, mode: OwnerGiveMode, cardId?: string) => void;
 }) {
-  const [replace, setReplace] = useState(true);
+  const [mode, setMode] = useState<OwnerGiveMode>("swap");
+  const [cardId, setCardId] = useState<string | null>(null);
+
+  // A server refresh or a played card can remove the selection: derive it, never trust the id alone.
+  const chosen = cardId ? hand.find((c) => c.id === cardId) : undefined;
+  const close = (next: boolean) => {
+    if (!next) {
+      setCardId(null);
+      setMode("swap");
+    }
+    onOpenChange(next);
+  };
+  const swapping = mode === "swap";
+  const ready = !swapping || Boolean(chosen);
 
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={close}
       wide
       title="For fun: pick your cards"
-      description={`Your offline game only. You hold ${handCount} ${handCount === 1 ? "card" : "cards"} right now.`}
+      description={
+        online
+          ? `Your own seat only — the server checks your account before each change. You hold ${hand.length} ${hand.length === 1 ? "card" : "cards"} right now.`
+          : `Your offline game only. You hold ${hand.length} ${hand.length === 1 ? "card" : "cards"} right now.`
+      }
     >
       <div className="flex gap-2" role="group" aria-label="What tapping a card does">
-        {[
-          { value: true, label: "Replace my hand" },
-          { value: false, label: "Add to my hand" },
-        ].map((option) => (
+        {MODES.map((option) => (
           <button
-            key={option.label}
+            key={option.value}
             type="button"
-            aria-pressed={replace === option.value}
-            onClick={() => setReplace(option.value)}
-            className={`h-10 flex-1 rounded-full text-[13px] font-semibold transition-colors ${
-              replace === option.value ? "bg-[#c6f24e] text-black" : "bg-raised text-white/75 hover:bg-raised-2"
+            aria-pressed={mode === option.value}
+            onClick={() => setMode(option.value)}
+            className={`h-10 flex-1 rounded-full px-2 text-[13px] font-semibold transition-colors ${
+              mode === option.value ? "bg-[#c6f24e] text-black" : "bg-raised text-white/75 hover:bg-raised-2"
             }`}
           >
             {option.label}
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[13px] text-muted">
-        {replace ? "Tap a card to hold only that card, then play it to win the round." : "Tap any card to add it to your hand."} Cards the pile accepts are ringed.
-      </p>
-      <div className="mt-4 space-y-4">
+
+      {swapping ? (
+        <div className="mt-4">
+          <p className="mb-2 text-[12px] uppercase tracking-wide text-faint">
+            {hand.length ? "Tap the card you want to replace" : "Your hand is empty"}
+          </p>
+          {hand.length ? (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {hand.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    aria-pressed={card.id === cardId}
+                    aria-label={`Replace ${cardName(card)}`}
+                    onClick={() => setCardId(card.id === cardId ? null : card.id)}
+                    className={`rounded-[10px] transition-transform hover:-translate-y-0.5 active:scale-95 ${
+                      card.id === cardId ? "ring-2 ring-[#c6f24e]" : ""
+                    }`}
+                  >
+                    <CardFace card={card} width={52} decorative />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[13px] text-muted">
+                {chosen ? (
+                  <>
+                    Replacing <span className="text-white">{cardName(chosen)}</span> — tap the card below to swap it in.
+                  </>
+                ) : (
+                  "No card selected yet."
+                )}
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] text-muted">Nothing to replace. Use “Replace my hand” or “Add to my hand”.</p>
+          )}
+        </div>
+      ) : (
+        <p className="mt-3 text-[13px] text-muted">
+          {mode === "replace-hand"
+            ? "Tap a card to hold only that card, then play it to win the round."
+            : "Tap any card to add it to your hand."}{" "}
+          Cards the pile accepts are ringed.
+        </p>
+      )}
+
+      <div className={`mt-4 space-y-4 ${ready ? "" : "pointer-events-none opacity-40"}`} aria-disabled={!ready}>
         {GROUPS.map((group) => (
           <div key={group.label}>
             <p className="mb-2 flex items-center gap-2 text-[12px] uppercase tracking-wide text-faint">
@@ -78,9 +144,16 @@ export function OwnerCards({
                   <button
                     key={value}
                     type="button"
-                    onClick={() => onGive(face, replace)}
+                    disabled={!ready}
+                    onClick={() => onGive(face, mode, mode === "swap" ? (cardId ?? undefined) : undefined)}
                     title={cardName(face)}
-                    aria-label={`${replace ? "Hold only" : "Add"} ${cardName(face)}`}
+                    aria-label={
+                      mode === "swap"
+                        ? chosen
+                          ? `Swap ${cardName(chosen)} for ${cardName(face)}`
+                          : `Swap in ${cardName(face)}`
+                        : `${mode === "replace-hand" ? "Hold only" : "Add"} ${cardName(face)}`
+                    }
                     className={`rounded-[10px] transition-transform hover:-translate-y-0.5 active:scale-95 ${plays ? "ring-2 ring-[#c6f24e]" : ""}`}
                   >
                     <CardFace card={face} width={52} decorative />
@@ -91,7 +164,7 @@ export function OwnerCards({
           </div>
         ))}
       </div>
-      <Button className="mt-5 w-full" onClick={() => onOpenChange(false)}>
+      <Button className="mt-5 w-full" onClick={() => close(false)}>
         Close
       </Button>
     </Dialog>
