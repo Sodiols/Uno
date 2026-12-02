@@ -41,110 +41,178 @@ function noise(start: number, dur: number, gain: number) {
 }
 
 /**
- * A sung "oooh-nooo?" built from a glottal pulse through three vowel formants. This is the
- * fallback when the device has no English voice, or the voice fails; it still reads as a person
- * leaning in with a curious call rather than a beep.
+ * A sung "uuunoooo?" built from a glottal pulse shaped by vowel formants: the fallback when the
+ * device has no English voice, or the voice fails. Three things make it read as a person rather
+ * than a beep: a soft glottal source instead of a buzzy saw, formants that glide through the "n",
+ * and a pitch that rises at the end, which is what makes the call sound curious.
  */
 function unoFallback(volume: number) {
   if (!ctx) return;
-  const at = ctx.currentTime + 0.02;
-  const out = ctx.createGain();
-  out.gain.value = Math.min(1, volume * 1.4);
-  out.connect(ctx.destination);
+  const ac = ctx;
+  const t = ac.currentTime + 0.03;
 
-  // A whisper of breath under the note keeps it from sounding like a synthesizer.
-  const bbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.95), ctx.sampleRate);
+  const out = ac.createGain();
+  out.gain.value = Math.min(1, volume * 1.5);
+  // Roll off the fizzy top end so the pulse sounds like a throat, not a synth lead.
+  const roll = ac.createBiquadFilter();
+  roll.type = "lowpass";
+  roll.frequency.value = 4200;
+  roll.Q.value = 0.5;
+  out.connect(roll).connect(ac.destination);
+
+  // Glottal pulse: harmonics that fall away quickly, the spectral shape of a relaxed voice.
+  const HARMONICS = 30;
+  const real = new Float32Array(HARMONICS + 1);
+  const imag = new Float32Array(HARMONICS + 1);
+  for (let n = 1; n <= HARMONICS; n++) imag[n] = 1 / Math.pow(n, 1.25);
+  const osc = ac.createOscillator();
+  osc.setPeriodicWave(ac.createPeriodicWave(real, imag));
+  osc.frequency.setValueAtTime(176, t);
+  osc.frequency.linearRampToValueAtTime(170, t + 0.42); // the "uuu" settles
+  osc.frequency.setValueAtTime(171, t + 0.5);
+  osc.frequency.linearRampToValueAtTime(176, t + 0.64);
+  osc.frequency.linearRampToValueAtTime(248, t + 1.2); // the lift that makes it a question
+
+  const lfo = ac.createOscillator();
+  const depth = ac.createGain();
+  lfo.frequency.setValueAtTime(5.1, t);
+  lfo.frequency.linearRampToValueAtTime(6.3, t + 1.2);
+  depth.gain.value = 7; // cents, just enough to stop it sounding held
+  lfo.connect(depth).connect(osc.detune);
+
+  // Amplitude: open on "uuu", close for the "n", swell on "nooo", release.
+  const amp = ac.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.exponentialRampToValueAtTime(0.5, t + 0.07);
+  amp.gain.exponentialRampToValueAtTime(0.44, t + 0.38);
+  amp.gain.exponentialRampToValueAtTime(0.13, t + 0.49); // the nasal murmur
+  amp.gain.exponentialRampToValueAtTime(0.6, t + 0.64);
+  amp.gain.exponentialRampToValueAtTime(0.5, t + 1.05);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+  amp.connect(out);
+
+  // Vowel formants glide along the phrase: /uː/ → nasal /n/ → /oʊ/ rising to the end.
+  const shape: { time: number; f: [number, number, number] }[] = [
+    { time: t, f: [330, 760, 2350] },
+    { time: t + 0.42, f: [300, 700, 2260] },
+    { time: t + 0.5, f: [270, 1080, 2500] },
+    { time: t + 0.64, f: [440, 900, 2420] },
+    { time: t + 1.1, f: [350, 760, 2300] },
+  ];
+  [9, 12, 16].forEach((q, i) => {
+    const band = ac.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = q;
+    const level = ac.createGain();
+    level.gain.value = [1, 0.5, 0.2][i];
+    shape.forEach(({ time, f }) => band.frequency.setValueAtTime(f[i], time));
+    osc.connect(band).connect(level).connect(amp);
+  });
+
+  // A whisper of breath under the first syllable; voices breathe, oscillators do not.
+  const bbuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.3), ac.sampleRate);
   const bd = bbuf.getChannelData(0);
   for (let i = 0; i < bd.length; i++) bd[i] = (Math.random() * 2 - 1) * 0.35;
-  const breath = ctx.createBufferSource();
+  const breath = ac.createBufferSource();
   breath.buffer = bbuf;
-  const bp = ctx.createBiquadFilter();
+  const bp = ac.createBiquadFilter();
   bp.type = "bandpass";
-  bp.frequency.value = 1100;
+  bp.frequency.value = 1400;
   bp.Q.value = 0.8;
-  const bg = ctx.createGain();
-  bg.gain.setValueAtTime(0.0001, at);
-  bg.gain.exponentialRampToValueAtTime(0.045, at + 0.12);
-  bg.gain.exponentialRampToValueAtTime(0.0001, at + 0.88);
+  const bg = ac.createGain();
+  bg.gain.setValueAtTime(0.0001, t);
+  bg.gain.exponentialRampToValueAtTime(0.05, t + 0.1);
+  bg.gain.exponentialRampToValueAtTime(0.028, t + 0.45);
+  bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
   breath.connect(bp).connect(bg).connect(out);
-  breath.start(at);
-  breath.stop(at + 0.95);
 
-  // One vowel: sawtooth glottal source, three formants, gentle vibrato, soft attack and release.
-  const vowel = (start: number, dur: number, from: number, to: number, formants: [number, number, number], level: number) => {
-    if (!ctx) return;
-    const t = at + start;
-    const o = ctx.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + dur);
-    const lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
-    lfo.frequency.value = 5.4;
-    depth.gain.value = 7;
-    lfo.connect(depth).connect(o.detune);
-    lfo.start(t);
-    lfo.stop(t + dur + 0.06);
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 2600;
-    lp.Q.value = 0.7;
-    o.connect(lp);
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.exponentialRampToValueAtTime(level, t + 0.035);
-    env.gain.exponentialRampToValueAtTime(level * 0.75, t + dur * 0.7);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    env.connect(out);
-    formants.forEach((freq, i) => {
-      const band = ctx!.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.setValueAtTime(freq, t);
-      // Broad formants (real ones are 50-150 Hz wide) so the pulse's harmonics actually pass.
-      band.Q.value = [4, 5, 6][i];
-      const g = ctx!.createGain();
-      g.gain.value = [1, 0.45, 0.18][i];
-      lp.connect(band).connect(g).connect(env);
-    });
-    o.start(t);
-    o.stop(t + dur + 0.06);
-  };
-
-  vowel(0, 0.34, 168, 188, [300, 780, 2300], 0.5);
-  // The second syllable lifts to the end: the rise is what makes it a question.
-  vowel(0.42, 0.66, 178, 300, [420, 900, 2500], 0.55);
+  osc.start(t);
+  osc.stop(t + 1.36);
+  lfo.start(t);
+  lfo.stop(t + 1.36);
+  breath.start(t);
+  breath.stop(t + 1.3);
 }
 
-/**
- * Calls "oooh-nooo?" with the device's own voice, stretched over two syllables so it reads as a
- * curious human call. A natural/neural voice is preferred; without one, a sung formant voice is
- * synthesised instead, so the call still lands.
- */
-function sayUno(volume: number) {
-  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
-  if (!synth) return unoFallback(volume);
-  const english = synth.getVoices().filter((x) => /^en(-|_)/i.test(x.lang));
-  if (english.length === 0) return unoFallback(volume);
+/** The voice picked for the call, cached because the list rarely changes mid-session. */
+let unoVoice: SpeechSynthesisVoice | null = null;
+/** Bumped per call so a superseded utterance never reaches the queue. */
+let unoCall = 0;
+/** Chrome can collect an utterance that no longer has references; keep the last one alive. */
+let unoUtterance: SpeechSynthesisUtterance | null = null;
 
-  // "Oooh" is /uː/ and "nooo" is /noʊ/: together, exactly the classic call, with the comma and
-  // question mark giving the two syllables and the lift at the end.
-  const u = new SpeechSynthesisUtterance("Oooh, nooo?");
-  u.voice =
+function pickUnoVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const english = voices.filter((x) => /^en(-|_)/i.test(x.lang));
+  return (
     english.find((x) => /natural|neural|enhanced|premium/i.test(x.name)) ??
     english.find((x) => /samantha|aria|jenny|zira|google us english|google uk english female/i.test(x.name)) ??
     english.find((x) => x.localService) ??
-    english[0];
-  u.lang = u.voice?.lang ?? "en-US";
+    english[0] ??
+    null
+  );
+}
+
+function speakUno(synth: SpeechSynthesis, voices: SpeechSynthesisVoice[], volume: number) {
+  if (!unoVoice || !voices.includes(unoVoice)) unoVoice = pickUnoVoice(voices);
+  if (!unoVoice) return unoFallback(volume);
+
+  // "Ooh" is /uː/ and "nooo" is the stretched /noʊ/; together that is the classic call.
+  const u = new SpeechSynthesisUtterance("Ooh nooo?");
+  u.voice = unoVoice;
+  u.lang = unoVoice.lang;
   u.volume = Math.min(1, volume * 1.8);
   // A little variation between calls keeps the same voice from sounding canned on repeat.
-  u.rate = 0.82 + Math.random() * 0.08;
-  u.pitch = 1.02 + Math.random() * 0.1;
+  u.rate = 0.86 + Math.random() * 0.08;
+  u.pitch = 1.04 + Math.random() * 0.1;
   // Cancelling a previous call is not a failure; anything else falls back to the synth voice.
   u.onerror = (e) => {
     if (e.error !== "canceled" && e.error !== "interrupted") unoFallback(volume);
   };
-  synth.cancel();
-  synth.speak(u);
+  u.onend = () => {
+    if (unoUtterance === u) unoUtterance = null;
+  };
+
+  const call = ++unoCall;
+  unoUtterance = u;
+  // Chrome silently drops an utterance queued in the same task as cancel(), so let the queue
+  // settle first; with nothing playing we speak straight away to stay inside the user gesture.
+  if (synth.speaking || synth.pending) {
+    synth.cancel();
+    window.setTimeout(() => {
+      if (call === unoCall) synth.speak(u);
+    }, 40);
+  } else {
+    synth.speak(u);
+  }
+}
+
+/**
+ * Calls "ooh-nooo?" with the device's own voice, stretched over two syllables so it reads as a
+ * curious human call. A natural/neural voice is preferred; without one, the sung formant voice is
+ * used instead, so the call still lands.
+ */
+function sayUno(volume: number) {
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (!synth) return unoFallback(volume);
+
+  // Chrome fills the voice list asynchronously: on the very first call it is still empty, which
+  // used to send every early call to the synth voice. Wait for the list, then fall back for real.
+  const ready = (voices: SpeechSynthesisVoice[]) => {
+    if (voices.length > 0) speakUno(synth, voices, volume);
+    else unoFallback(volume);
+  };
+  const voices = synth.getVoices();
+  if (voices.length > 0) return ready(voices);
+
+  let settled = false;
+  const once = () => {
+    if (settled) return;
+    settled = true;
+    synth.removeEventListener("voiceschanged", once);
+    ready(synth.getVoices());
+  };
+  synth.addEventListener("voiceschanged", once);
+  window.setTimeout(once, 700);
 }
 
 export function playSound(name: SoundName) {
