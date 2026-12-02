@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, RotateCcw, RotateCw, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Trophy, Volume2, VolumeX } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion, useMotionValue, useSpring, useTransform, useVelocity } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -14,6 +14,7 @@ import { playSound } from "@/lib/sound";
 import { toast } from "@/components/ui/Toast";
 import { useSettings } from "@/stores/settings";
 import { CardBack, CardFace } from "./CardFace";
+import { DirectionDial } from "./DirectionDial";
 import { ChallengeDialog, ColorPicker, MatchDialog, RevealDialog, RoundDialog, ScoreTable } from "./Dialogs";
 import { Hand, sortHand } from "./Hand";
 import { Seat, type Burst } from "./Seat";
@@ -95,7 +96,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
   }, []);
 
   // Per-version UI state resets during render (React's "adjust state on prop change" pattern).
-  const [drag, setDrag] = useState<{ kind: "hand" | "draw"; card: Card | null; w: number; over: boolean; parked: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ kind: "hand" | "draw"; card: Card | null; w: number; over: boolean; parked: boolean; live: boolean } | null>(null);
   // The ghost follows the pointer through motion values: no React render per pointer move.
   const gx = useMotionValue(0);
   const gy = useMotionValue(0);
@@ -186,31 +187,49 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
     const sy = e.clientY;
     const dx = sx - rect.left;
     const dy = sy - rect.top;
+    const w = rect.width;
     let moved = false;
     let wasOver = false;
+    let done = false;
+
+    // The ghost is mounted on the press, invisible, exactly over the card it came from. The first
+    // pointer move then paints a card already under the finger, with no mount render in the way.
+    gx.set(rect.left);
+    gy.set(rect.top);
+    setDrag({ kind, card, w, over: false, parked: false, live: false });
+
+    const atTarget = (x: number, y: number) => (kind === "hand" ? inside(pileRef.current, x, y, 44) : inside(handAreaRef.current, x, y));
+
     const move = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      if (done) return;
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
       gx.set(ev.clientX - dx);
       gy.set(ev.clientY - dy);
-      const over = kind === "hand" ? inside(pileRef.current, ev.clientX, ev.clientY, 36) : inside(handAreaRef.current, ev.clientX, ev.clientY);
+      const over = atTarget(ev.clientX, ev.clientY);
       if (!moved) {
         moved = true;
         wasOver = over;
-        setDrag({ kind, card, w: rect.width, over, parked: false });
+        setDrag((d) => (d ? { ...d, live: true, over } : d));
       } else if (over !== wasOver) {
         wasOver = over;
         setDrag((d) => (d ? { ...d, over } : d));
       }
     };
-    const end = (ev: PointerEvent) => {
+    const stop = () => {
+      done = true;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", cancel);
+    };
+    const end = (ev: PointerEvent) => {
+      if (done) return;
+      stop();
       if (!moved) {
+        setDrag(null);
         // Tap selects, double-tap plays (drag also plays); a tap on the pile draws.
         if (kind === "hand" && card) {
           const now = performance.now();
-          const double = lastTap.current?.id === card.id && now - lastTap.current.at < 320;
+          const double = lastTap.current?.id === card.id && now - lastTap.current.at < 300;
           lastTap.current = double ? null : { id: card.id, at: now };
           if (double) {
             setSelected(null);
@@ -224,8 +243,8 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
         if (canDraw && (inside(handAreaRef.current, ev.clientX, ev.clientY) || ev.clientY - sy > 80)) onAction({ type: "DRAW_CARD" });
         return;
       }
-      const onPile = inside(pileRef.current, ev.clientX, ev.clientY, 36);
-      if (!onPile || !card) return setDrag(null);
+      if (!card) return setDrag(null);
+      if (!inside(pileRef.current, ev.clientX, ev.clientY, 44)) return setDrag(null);
       if (!myTurn || !playable.has(card.id)) {
         setDrag(null);
         toast(myTurn ? "That card does not match the pile." : "Wait for your turn.");
@@ -235,18 +254,18 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
         setDrag(null);
         return play(card);
       }
-      // Leave the card where it was dropped until the new state arrives, then it settles onto the pile.
+      // The play is committed now; the ghost hands off to the pile card through its shared
+      // layoutId, so the card flies from the finger to the pile instead of hanging there.
       setDrag((d) => (d ? { ...d, parked: true } : d));
-      setTimeout(() => setDrag((d) => (d?.parked ? null : d)), 2500);
+      setTimeout(() => setDrag((d) => (d?.parked ? null : d)), 1800);
       sendPlay(card);
     };
     const cancel = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", cancel);
+      if (done) return;
+      stop();
       setDrag(null);
     };
-    window.addEventListener("pointermove", move);
+    window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", cancel);
   };
@@ -257,6 +276,29 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
     const start = seat < 0 ? 0 : seat + 1;
     return Array.from({ length: seat < 0 ? n : n - 1 }, (_, i) => view.players[(start + i) % n]);
   }, [view.players, meId]);
+
+  // Seats sit on the far rail. Up to six follow one shallow arc; a bigger table splits into two
+  // arcs so seven to ten seats never pile up on a single line on a narrow laptop or tablet.
+  const seatSpots = useMemo(() => {
+    const n = opponents.length;
+    // Keep every seat's centre inside the rail so a wide seat never hangs off the edge.
+    const clampX = (x: number) => Math.min(90, Math.max(10, x));
+    if (n <= 6) {
+      return opponents.map((_, i) => {
+        const theta = Math.PI + ((i + 1) * Math.PI) / (n + 1);
+        return { left: clampX(50 + 44 * Math.cos(theta)), top: Math.max(8, 50 + 46 * Math.sin(theta)) };
+      });
+    }
+    const split = Math.ceil(n / 2);
+    const spots: { left: number; top: number }[] = [];
+    [opponents.slice(0, split), opponents.slice(split)].forEach((row, r) => {
+      row.forEach((_, i) => {
+        const spread = row.length > 1 ? 80 / (row.length - 1) : 0;
+        spots.push({ left: clampX(50 + (i - (row.length - 1) / 2) * spread), top: r === 0 ? 8 : 23 });
+      });
+    });
+    return spots;
+  }, [opponents]);
   const mePlayer = view.players.find((p) => p.id === meId) ?? null;
   const top = view.topCard;
   const under = view.recentDiscards.slice(-3, -1);
@@ -290,35 +332,36 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
 
   return (
     <LayoutGroup>
-      <div className="flex h-[100dvh] flex-col overflow-hidden bg-ground">
+      {/* One column, capped on wide displays so the table stays a table and the hand stays a fan. */}
+      <div className="safe-t mx-auto flex h-[100dvh] w-full max-w-[1600px] flex-col overflow-hidden bg-ground">
         {/* Header */}
-        <header className="safe-x flex h-12 shrink-0 items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" onClick={() => (settings.confirmLeave && live ? setConfirmLeave(true) : onLeave())}>
+        <header className="safe-x flex h-12 shrink-0 items-center justify-between gap-2 md:h-14">
+          <Button variant="ghost" size="sm" className="shrink-0" onClick={() => (settings.confirmLeave && live ? setConfirmLeave(true) : onLeave())}>
             <ArrowLeft size={16} /> Leave
           </Button>
-          <p className="truncate text-center text-[14px] font-medium" aria-hidden>
-            <span className="text-muted">Round {view.round} · </span>
+          <p className="min-w-0 truncate text-center text-[13px] font-medium md:text-[14px]" aria-hidden>
+            <span className="hidden text-muted sm:inline">Round {view.round} · </span>
             {status}
           </p>
-          <div className="flex items-center">
-            <button type="button" onClick={() => settings.set({ muted: !settings.muted })} aria-label={settings.muted ? "Unmute sound" : "Mute sound"} className="grid size-9 place-items-center rounded-full text-[#bbb] hover:bg-raised hover:text-white">
+          <div className="flex shrink-0 items-center">
+            <button type="button" onClick={() => settings.set({ muted: !settings.muted })} aria-label={settings.muted ? "Unmute sound" : "Mute sound"} className="grid size-9 place-items-center rounded-full text-[#bbb] hover:bg-raised hover:text-white md:size-10">
               {settings.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
-            <button type="button" onClick={() => setScores(true)} aria-label="Scores" className="grid size-9 place-items-center rounded-full text-[#bbb] hover:bg-raised hover:text-white">
+            <button type="button" onClick={() => setScores(true)} aria-label="Scores" className="grid size-9 place-items-center rounded-full text-[#bbb] hover:bg-raised hover:text-white md:size-10">
               <Trophy size={17} />
             </button>
           </div>
         </header>
 
         {/* Phone: opponents in one scrollable strip */}
-        <div className="no-scrollbar safe-x flex shrink-0 gap-2 overflow-x-auto pb-2 pt-1 md:hidden" aria-label="Opponents">
+        <div className="no-scrollbar safe-x flex shrink-0 gap-2 overflow-x-auto pb-1.5 pt-0.5 md:hidden [@media(max-height:560px)]:pb-1 [@media(max-height:560px)]:pt-0" aria-label="Opponents">
           {opponents.map((p) => (
             <Seat key={p.id} player={p} meta={seats[p.id] ?? { avatar: "red-oval", isBot: false, connected: null }} active={view.currentPlayerId === p.id && live} isDealer={false} compact bursts={bursts[p.id] ?? []} progress={view.currentPlayerId === p.id ? progress : null} />
           ))}
         </div>
 
         {/* Table: a wooden rail around green felt; opponents sit on the rail */}
-        <section aria-label="Table" className="relative min-h-[200px] flex-1">
+        <section aria-label="Table" className="relative min-h-[170px] flex-1 [@media(max-height:560px)]:min-h-[120px]">
           <div
             className="absolute inset-x-[2%] inset-y-[3%] rounded-[44px] p-[clamp(8px,1.4vw,16px)] shadow-[0_24px_60px_rgb(0_0_0/0.65)] md:inset-x-[5%] md:inset-y-[5%] md:rounded-[50%]"
             style={{ background: "linear-gradient(160deg, #7a4a24 0%, #5a3418 45%, #3b200d 100%)" }}
@@ -336,22 +379,28 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           </div>
 
           <div className="absolute inset-0 hidden md:block" aria-label="Opponents">
-            {opponents.map((p, i) => {
-              const n = opponents.length;
-              const theta = Math.PI + ((i + 1) * Math.PI) / (n + 1);
-              const x = 50 + 44 * Math.cos(theta);
-              const y = 50 + 46 * Math.sin(theta);
-              return (
-                <div key={p.id} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${Math.max(7, y)}%` }}>
-                  <Seat player={p} meta={seats[p.id] ?? { avatar: "red-oval", isBot: false, connected: null }} active={view.currentPlayerId === p.id && live} isDealer={view.dealerId === p.id} compact={n > 6} bursts={bursts[p.id] ?? []} progress={view.currentPlayerId === p.id ? progress : null} />
-                </div>
-              );
-            })}
+            {opponents.map((p, i) => (
+              <div
+                key={p.id}
+                className="absolute z-10 -translate-x-1/2 -translate-y-1/2 lg:scale-110 xl:scale-[1.16]"
+                style={{ left: `${seatSpots[i]?.left ?? 50}%`, top: `${seatSpots[i]?.top ?? 8}%` }}
+              >
+                <Seat
+                  player={p}
+                  meta={seats[p.id] ?? { avatar: "red-oval", isBot: false, connected: null }}
+                  active={view.currentPlayerId === p.id && live}
+                  isDealer={view.dealerId === p.id}
+                  compact={opponents.length > 5}
+                  bursts={bursts[p.id] ?? []}
+                  progress={view.currentPlayerId === p.id ? progress : null}
+                />
+              </div>
+            ))}
           </div>
 
-          <div className="absolute inset-0 grid place-items-center [--pile-w:clamp(66px,min(21vw,14dvh),124px)] md:[--pile-w:clamp(80px,min(10vw,18dvh),144px)]">
+          <div className="absolute inset-0 grid place-items-center [--pile-w:clamp(64px,min(20vw,13dvh),118px)] sm:[--pile-w:clamp(70px,min(17vw,14dvh),132px)] md:[--pile-w:clamp(84px,min(9.5vw,17dvh),150px)] lg:[--pile-w:clamp(94px,min(8.5vw,17dvh),168px)] 2xl:[--pile-w:clamp(104px,min(7.5vw,17dvh),188px)]">
             <div className="relative flex flex-col items-center">
-              <div className="flex items-center gap-[clamp(20px,5vw,56px)]">
+              <div className="flex items-center gap-[clamp(18px,4.5vw,64px)]">
                 <button
                   type="button"
                   onPointerDown={(e) => canDraw && startDrag("draw", null, e)}
@@ -393,9 +442,9 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
                   <motion.div
                     key={top.id}
                     layoutId={animate ? `card-${top.id}` : undefined}
-                    initial={animate ? { opacity: 0, scale: 1.25, rotate: -12 } : false}
+                    initial={animate ? { opacity: 0, scale: 1.1, rotate: -10 } : false}
                     animate={{ opacity: 1, scale: 1, rotate: tilt(top.id) / 3 }}
-                    transition={animate ? { type: "spring", stiffness: 380, damping: 32, mass: 0.9 } : { duration: 0 }}
+                    transition={animate ? { type: "spring", stiffness: 660, damping: 38, mass: 0.6, opacity: { duration: 0.1 } } : { duration: 0 }}
                     className="relative"
                   >
                     <CardFace card={top} width="var(--pile-w)" decorative />
@@ -405,15 +454,15 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
                   ) : null}
                 </div>
               </div>
-              <AnimatePresence mode="wait">
+              <AnimatePresence mode="popLayout">
                 {live && view.currentPlayerId ? (
                   <motion.div
                     key={view.currentPlayerId + view.phase}
                     initial={{ opacity: 0, y: 6, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                    className={`mt-9 flex items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[14px] font-semibold shadow-[0_8px_24px_rgb(0_0_0/0.4)] ${myTurn ? "bg-white text-black" : "bg-black/55 text-white"}`}
+                    transition={{ type: "spring", stiffness: 520, damping: 34 }}
+                    className={`mt-5 flex items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[13px] font-semibold shadow-[0_8px_24px_rgb(0_0_0/0.4)] md:mt-8 md:text-[14px] [@media(max-height:560px)]:mt-3 ${myTurn ? "bg-white text-black" : "bg-black/55 text-white"}`}
                     role="status"
                   >
                     <Avatar avatar={seats[view.actorId ?? view.currentPlayerId]?.avatar ?? "red-oval"} name={nameOf(view.actorId ?? view.currentPlayerId)} size={26} />
@@ -421,16 +470,30 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
                   </motion.div>
                 ) : null}
               </AnimatePresence>
-              <div className="mt-2 flex items-center gap-3 rounded-full bg-black/40 px-3.5 py-1.5 text-[13px]">
-                <span className="flex items-center gap-1.5">
-                  <span className="size-3 rounded-full ring-1 ring-white/50 transition-colors duration-500" style={{ background: view.activeColor ? RIM[view.activeColor] : "#444" }} aria-hidden />
-                  <span>{view.activeColor ? COLOR_LABEL[view.activeColor] : "Colour to be chosen"}</span>
+              <div
+                className="mt-2 flex items-stretch overflow-hidden rounded-full bg-black/45 text-[12px] ring-1 ring-white/10 md:text-[13px]"
+                role="group"
+                aria-label={`Play goes ${view.direction === 1 ? "clockwise" : "counter-clockwise"} around the table`}
+              >
+                <span className="flex items-center gap-1.5 py-1.5 pl-3 pr-2.5">
+                  <span className="size-3 shrink-0 rounded-full ring-1 ring-white/40 transition-colors duration-500" style={{ background: view.activeColor ? RIM[view.activeColor] : "#444" }} aria-hidden />
+                  <span className="whitespace-nowrap">{view.activeColor ? COLOR_LABEL[view.activeColor] : "Colour to be chosen"}</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-white/75">
-                  <motion.span key={view.direction} initial={animate ? { rotate: -180, opacity: 0 } : false} animate={{ rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 18 }} className="inline-flex" aria-hidden>
-                    {view.direction === 1 ? <RotateCw size={14} /> : <RotateCcw size={14} />}
-                  </motion.span>
-                  {view.direction === 1 ? "Clockwise" : "Counter-clockwise"}
+                <span className="my-1.5 w-px shrink-0 bg-white/15" aria-hidden />
+                <span className="flex items-center gap-1.5 py-1 pl-2 pr-2.5 text-white/80">
+                  <DirectionDial direction={view.direction} animate={animate} />
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.span
+                      key={view.direction}
+                      initial={animate ? { opacity: 0, y: 3 } : false}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -3 }}
+                      transition={{ duration: 0.16 }}
+                      className="whitespace-nowrap"
+                    >
+                      {view.direction === 1 ? "Clockwise" : "Counter-clockwise"}
+                    </motion.span>
+                  </AnimatePresence>
                 </span>
               </div>
             </div>
@@ -448,7 +511,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           aria-label="Your area"
           className={`safe-b relative shrink-0 transition-[background-color,box-shadow] duration-500 ${myTurn && live ? "bg-white/[0.04] shadow-[inset_0_3px_0_rgb(255_255_255/0.85),0_-18px_40px_-20px_rgb(255_255_255/0.35)]" : ""}`}
         >
-          <div className="safe-x flex min-h-12 flex-wrap items-center justify-center gap-2">
+          <div className="safe-x flex min-h-[42px] flex-wrap items-center justify-center gap-2 md:min-h-12">
             <AnimatePresence mode="popLayout">
               {myTurn && view.phase === "AWAITING_ACTION" && !drawn ? (
                 <motion.p
@@ -512,7 +575,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
               playable={playable}
               myTurn={myTurn}
               selectedId={selected}
-              draggingId={drag?.kind === "hand" ? (drag.card?.id ?? null) : null}
+              draggingId={drag?.kind === "hand" && drag.live ? (drag.card?.id ?? null) : null}
               onPointerDownCard={(card, e) => startDrag("hand", card, e)}
               onActivate={activate}
               animate={animate}
@@ -535,12 +598,12 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
 
         {drag ? (
           <motion.div
-            layoutId={drag.card && animate ? `card-${drag.card.id}` : undefined}
+            layoutId={drag.live && drag.card && animate ? `card-${drag.card.id}` : undefined}
             className="pointer-events-none fixed left-0 top-0 z-[60] will-change-transform"
             style={{ x: gx, y: gy, rotate: drag.parked ? 0 : ghostTilt, width: drag.w }}
-            initial={{ scale: 1 }}
-            animate={{ scale: drag.parked ? 1 : drag.over ? 1.12 : 1.07 }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            initial={false}
+            animate={{ opacity: drag.live ? 1 : 0, scale: drag.parked ? 1 : drag.over ? 1.1 : drag.live ? 1.06 : 1 }}
+            transition={{ type: "spring", stiffness: 560, damping: 34, mass: 0.5, opacity: { duration: 0.1 } }}
             aria-hidden
           >
             <div className="drop-shadow-[0_18px_24px_rgb(0_0_0/0.55)]">{drag.card ? <CardFace card={drag.card} width="100%" decorative /> : <CardBack width="100%" />}</div>

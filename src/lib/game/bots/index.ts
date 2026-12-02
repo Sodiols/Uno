@@ -7,10 +7,10 @@ import type { BotDecide, BotLevel, BotMemory } from "./types";
 
 export const BOT_DECIDERS: Record<BotLevel, BotDecide> = { easy: decideEasy, normal: decideNormal, hard: decideHard };
 
-/** Believable thinking time in ms; harder bots take a touch longer. */
+/** Short thinking pause in ms: enough to read the move, never enough to stall the table. */
 export function botDelay(level: BotLevel, rng: Rng): number {
-  const base = { easy: 550, normal: 750, hard: 900 }[level];
-  return Math.round(base + rng() * 600);
+  const base = { easy: 340, normal: 480, hard: 640 }[level];
+  return Math.round(base + rng() * 340);
 }
 
 export const BOT_NAMES = ["Ada", "Basil", "Cleo", "Dmitri", "Esme", "Farid", "Gwen", "Hugo", "Ines", "Jonah"];

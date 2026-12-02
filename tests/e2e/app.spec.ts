@@ -89,7 +89,9 @@ test.describe("single player", () => {
       await expect(hand).not.toHaveAttribute("aria-label", before!);
     }
 
-    // Recovery: the saved game, including our exact hand, comes back after a reload.
+    // Recovery: the saved game, including our exact hand, comes back after a reload. Wait until
+    // the table is waiting on us again, so no bot move can change the hand during the reload.
+    await untilMyTurn(page);
     const cards = await hand.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("data-card")));
     await page.reload();
     await expect(hand).toBeVisible();

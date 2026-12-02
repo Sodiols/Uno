@@ -82,8 +82,7 @@ export function Hand({
       ref={box}
       role="toolbar"
       aria-label={`Your hand, ${n} ${n === 1 ? "card" : "cards"}`}
-      className={`no-scrollbar relative w-full [--hand-w:clamp(70px,min(23vw,16dvh),132px)] md:[--hand-w:clamp(84px,min(12vw,19dvh),152px)] ${scrolls ? "overflow-x-auto" : "overflow-x-visible"}`}
-      style={{ paddingTop: 30 }}
+      className={`no-scrollbar relative w-full pt-[34px] [--hand-w:clamp(66px,min(22vw,15dvh),124px)] sm:[--hand-w:clamp(74px,min(17vw,16dvh),136px)] md:pt-[42px] md:[--hand-w:clamp(84px,min(12vw,18dvh),152px)] lg:[--hand-w:clamp(92px,min(10vw,18dvh),168px)] 2xl:[--hand-w:clamp(104px,min(9vw,18dvh),188px)] [@media(max-height:560px)]:pt-[24px] ${scrolls ? "overflow-x-auto" : "overflow-x-visible"}`}
     >
       <div ref={probe} aria-hidden className="pointer-events-none invisible absolute h-0 w-[var(--hand-w)]" />
       <div className="mx-auto flex w-max px-1 pb-1">
@@ -102,7 +101,7 @@ export function Hand({
               animate={{ opacity: dragging ? 0 : 1, y: lifted, scale: 1 }}
               transition={
                 animate
-                  ? { type: "spring", stiffness: 460, damping: 36, mass: 0.8, delay: dealing ? i * 0.05 : 0, opacity: { duration: 0.18, delay: dealing ? i * 0.05 : 0 } }
+                  ? { type: "spring", stiffness: 560, damping: 38, mass: 0.7, delay: dealing ? i * 0.05 : 0, opacity: { duration: 0.16, delay: dealing ? i * 0.05 : 0 } }
                   : { duration: 0 }
               }
               onPointerDown={(e) => onPointerDownCard(c, e)}
@@ -113,9 +112,9 @@ export function Hand({
               aria-description={myTurn && ok ? "Drag to the discard pile, double-tap, or press Enter to play" : undefined}
               aria-pressed={c.id === selectedId || undefined}
               style={{ marginLeft: i === 0 ? 0 : step - cardW, zIndex: i }}
-              className={`group relative shrink-0 touch-pan-x rounded-[13%] focus-visible:outline-offset-4 ${myTurn && ok ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${myTurn && !ok ? "brightness-[0.8]" : ""} ${c.id === selectedId ? "outline-2 outline-offset-2 outline-white" : ""}`}
+              className={`group relative shrink-0 select-none rounded-[13%] [-webkit-touch-callout:none] focus-visible:outline-offset-4 ${scrolls ? "touch-pan-x" : "touch-none"} ${myTurn && ok ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${myTurn && !ok ? "brightness-[0.8]" : ""} ${c.id === selectedId ? "outline-2 outline-offset-2 outline-white" : ""}`}
             >
-              <span className="block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:-translate-y-3">
+              <span className="block transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:-translate-y-3 group-active:-translate-y-3">
                 <CardFace card={c} width="var(--hand-w)" decorative />
               </span>
             </motion.button>

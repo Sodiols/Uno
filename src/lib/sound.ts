@@ -40,17 +40,111 @@ function noise(start: number, dur: number, gain: number) {
   src.start(ctx.currentTime + start);
 }
 
-/** Speaks "UNO!" with the browser's built-in voice; no audio file involved. */
+/**
+ * A sung "oooh-nooo?" built from a glottal pulse through three vowel formants. This is the
+ * fallback when the device has no English voice, or the voice fails; it still reads as a person
+ * leaning in with a curious call rather than a beep.
+ */
+function unoFallback(volume: number) {
+  if (!ctx) return;
+  const at = ctx.currentTime + 0.02;
+  const out = ctx.createGain();
+  out.gain.value = Math.min(1, volume * 1.4);
+  out.connect(ctx.destination);
+
+  // A whisper of breath under the note keeps it from sounding like a synthesizer.
+  const bbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.95), ctx.sampleRate);
+  const bd = bbuf.getChannelData(0);
+  for (let i = 0; i < bd.length; i++) bd[i] = (Math.random() * 2 - 1) * 0.35;
+  const breath = ctx.createBufferSource();
+  breath.buffer = bbuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 1100;
+  bp.Q.value = 0.8;
+  const bg = ctx.createGain();
+  bg.gain.setValueAtTime(0.0001, at);
+  bg.gain.exponentialRampToValueAtTime(0.045, at + 0.12);
+  bg.gain.exponentialRampToValueAtTime(0.0001, at + 0.88);
+  breath.connect(bp).connect(bg).connect(out);
+  breath.start(at);
+  breath.stop(at + 0.95);
+
+  // One vowel: sawtooth glottal source, three formants, gentle vibrato, soft attack and release.
+  const vowel = (start: number, dur: number, from: number, to: number, formants: [number, number, number], level: number) => {
+    if (!ctx) return;
+    const t = at + start;
+    const o = ctx.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = 5.4;
+    depth.gain.value = 7;
+    lfo.connect(depth).connect(o.detune);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.06);
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 2600;
+    lp.Q.value = 0.7;
+    o.connect(lp);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(level, t + 0.035);
+    env.gain.exponentialRampToValueAtTime(level * 0.75, t + dur * 0.7);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    env.connect(out);
+    formants.forEach((freq, i) => {
+      const band = ctx!.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.setValueAtTime(freq, t);
+      // Broad formants (real ones are 50-150 Hz wide) so the pulse's harmonics actually pass.
+      band.Q.value = [4, 5, 6][i];
+      const g = ctx!.createGain();
+      g.gain.value = [1, 0.45, 0.18][i];
+      lp.connect(band).connect(g).connect(env);
+    });
+    o.start(t);
+    o.stop(t + dur + 0.06);
+  };
+
+  vowel(0, 0.34, 168, 188, [300, 780, 2300], 0.5);
+  // The second syllable lifts to the end: the rise is what makes it a question.
+  vowel(0.42, 0.66, 178, 300, [420, 900, 2500], 0.55);
+}
+
+/**
+ * Calls "oooh-nooo?" with the device's own voice, stretched over two syllables so it reads as a
+ * curious human call. A natural/neural voice is preferred; without one, a sung formant voice is
+ * synthesised instead, so the call still lands.
+ */
 function sayUno(volume: number) {
-  if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance("Oo-no!");
-  const voices = window.speechSynthesis.getVoices();
-  u.voice = voices.find((x) => /^en(-|_)/i.test(x.lang) && /female|zira|samantha|google us/i.test(x.name)) ?? voices.find((x) => /^en/i.test(x.lang)) ?? null;
-  u.volume = Math.min(1, volume * 1.6);
-  u.rate = 1.15;
-  u.pitch = 1.25;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(u);
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (!synth) return unoFallback(volume);
+  const english = synth.getVoices().filter((x) => /^en(-|_)/i.test(x.lang));
+  if (english.length === 0) return unoFallback(volume);
+
+  // "Oooh" is /uː/ and "nooo" is /noʊ/: together, exactly the classic call, with the comma and
+  // question mark giving the two syllables and the lift at the end.
+  const u = new SpeechSynthesisUtterance("Oooh, nooo?");
+  u.voice =
+    english.find((x) => /natural|neural|enhanced|premium/i.test(x.name)) ??
+    english.find((x) => /samantha|aria|jenny|zira|google us english|google uk english female/i.test(x.name)) ??
+    english.find((x) => x.localService) ??
+    english[0];
+  u.lang = u.voice?.lang ?? "en-US";
+  u.volume = Math.min(1, volume * 1.8);
+  // A little variation between calls keeps the same voice from sounding canned on repeat.
+  u.rate = 0.82 + Math.random() * 0.08;
+  u.pitch = 1.02 + Math.random() * 0.1;
+  // Cancelling a previous call is not a failure; anything else falls back to the synth voice.
+  u.onerror = (e) => {
+    if (e.error !== "canceled" && e.error !== "interrupted") unoFallback(volume);
+  };
+  synth.cancel();
+  synth.speak(u);
 }
 
 export function playSound(name: SoundName) {
@@ -81,8 +175,7 @@ export function playSound(name: SoundName) {
       tone(990, 0.1, 0.16, "sine", a * 0.6);
       break;
     case "uno":
-      tone(523, 0, 0.1, "square", a * 0.35);
-      tone(784, 0.09, 0.18, "square", a * 0.35);
+      // The voice carries the call; no chime on top to make it sound like a machine.
       sayUno(v);
       break;
     case "penalty":
