@@ -10,10 +10,11 @@ import type { Actor, GameAction, GameEvent, GameState, Rng } from "@/lib/game/ty
 import type { Db } from "@/server/db";
 import { isOwnerUser } from "@/server/owner";
 
-/** Seconds a disconnected player keeps their seat before a server bot plays for them. */
+/**
+ * Seconds without a heartbeat before a player forfeits. A short grace absorbs a refresh or a
+ * dropped connection; past it the seat is given up, which ends the match for that player.
+ */
 export const DISCONNECT_GRACE_SECONDS = 45;
-/** With no human heartbeat for this long the match is abandoned (no statistics). */
-export const ABANDON_SECONDS = 600;
 const ROUND_BREAK_SECONDS = 12;
 
 export interface GamePlayerRow {
@@ -139,8 +140,32 @@ async function commitStep(
   return commitState(db, loaded, state, next, res.events, actionId, userId, rng);
 }
 
-async function commitState(db: Db, loaded: LoadedGame, prev: GameState, next: GameState, events: GameEvent[], actionId: string, userId: string | null, rng: Rng): Promise<ServiceResult> {
+/**
+ * Ends a match once no human is left to play it. The best remaining seat wins, so a player who
+ * forfeited still takes the loss; with no active seat at all it is abandoned (no statistics).
+ */
+export function finishWithoutHumans(next: GameState, players: GamePlayerRow[]): GameState {
+  if (next.phase === "MATCH_FINISHED" || next.phase === "ABANDONED") return next;
+  if (players.some((p) => p.user_id && next.players[p.seat].status === "active")) return next;
+  const active = next.players.map((p, seat) => ({ p, seat })).filter((x) => x.p.status === "active");
+  if (active.length === 0) return { ...next, phase: "ABANDONED" };
+  const winner = active.reduce((best, x) => (x.p.score > best.p.score ? x : best));
+  return {
+    ...next,
+    phase: "MATCH_FINISHED",
+    winnerId: winner.p.id,
+    pendingWild: null,
+    pendingDrawFour: null,
+    drawnCardId: null,
+    unoWindow: null,
+    unoPreDeclared: null,
+  };
+}
+
+async function commitState(db: Db, loaded: LoadedGame, prev: GameState, rawNext: GameState, events: GameEvent[], actionId: string, userId: string | null, rng: Rng): Promise<ServiceResult> {
   const players = loaded.players;
+  const next = finishWithoutHumans(rawNext, players);
+  if (next !== rawNext && next.phase === "MATCH_FINISHED" && next.winnerId) events.push({ type: "MATCH_FINISHED", winnerId: next.winnerId });
   const memory: Record<string, BotMemory> = { ...loaded.bot_memory };
   for (const p of players)
     if (p.controller !== "human") memory[p.player_key] = observe(memory[p.player_key] ?? emptyMemory(), projectEvents(events, p.player_key), prev.activeColor);
@@ -258,17 +283,20 @@ export async function processDue(db: Db, gameId: string, now = Date.now(), rng: 
   if (!got || got.loaded.game.status !== "active") return null;
   const { loaded, state } = got;
   const t = (iso: string | null) => (iso ? Date.parse(iso) : Infinity);
+  const seen = (p: GamePlayerRow) => now - Date.parse(p.last_seen_at);
+  // A player whose connection has been gone past the grace period forfeits, whether or not it is
+  // their turn: they are out of this match, it counts as a loss, and they are free to play again.
+  const gone = loaded.players.find(
+    (p) => p.user_id && state.players[p.seat].status === "active" && seen(p) > DISCONNECT_GRACE_SECONDS * 1000,
+  );
+  if (gone) {
+    const id = deterministicId(`leave:${gameId}:${state.version}:${gone.player_key}`);
+    return commitStep(db, loaded, state, { kind: "player", id: gone.player_key }, { type: "LEAVE_GAME" }, id, gone.user_id, rng);
+  }
   const botDue = t(loaded.game.bot_due_at) <= now;
   const deadlineDue = t(loaded.game.turn_deadline) <= now;
   if (!botDue && !deadlineDue) return null;
   const id = deterministicId(`tick:${gameId}:${state.version}`);
-  const humans = loaded.players.filter((p) => p.user_id && state.players[p.seat].status === "active");
-  const seen = (p: GamePlayerRow) => now - Date.parse(p.last_seen_at);
-
-  if (humans.length > 0 && humans.every((p) => seen(p) > ABANDON_SECONDS * 1000)) {
-    return commitState(db, loaded, state, { ...state, phase: "ABANDONED", version: state.version + 1 }, [], id, null, rng);
-  }
-
   const asBot = (p: GamePlayerRow) => {
     const a = botAction(state, p.player_key, p.bot_level ?? "normal", loaded.bot_memory[p.player_key] ?? emptyMemory(), rng);
     return a ? { p, a } : null;
@@ -294,14 +322,6 @@ export async function processDue(db: Db, gameId: string, now = Date.now(), rng: 
     return null;
   }
   if (state.phase === "ROUND_FINISHED") return commitStep(db, loaded, state, { kind: "system" }, { type: "START_NEXT_ROUND" }, id, null, rng);
-  const actorRow = loaded.players[actor!];
-  if (actorRow.user_id && seen(actorRow) > DISCONNECT_GRACE_SECONDS * 1000) {
-    // Disconnected past the grace period: a server bot plays this seat until they return.
-    await db.rpc("set_controller", { p_game: gameId, p_key: actorRow.player_key, p_controller: "takeover" });
-    loaded.players = loaded.players.map((p) => (p === actorRow ? { ...p, controller: "takeover" } : p));
-    const d = asBot({ ...actorRow, bot_level: "normal" });
-    if (d) return commitStep(db, loaded, state, { kind: "player", id: actorRow.player_key }, d.a, id, null, rng);
-  }
   return commitStep(db, loaded, state, { kind: "system" }, { type: "HANDLE_TURN_TIMEOUT" }, id, null, rng);
 }
 

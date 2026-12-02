@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { isSupabaseConfigured } from "@/config/env";
 import { useAuth } from "@/features/authentication/useAuth";
 import { useOnlineGame } from "@/features/multiplayer/useOnlineGame";
+import { toast } from "@/components/ui/Toast";
 
 export function OnlineGameScreen({ gameId }: { gameId: string }) {
   const router = useRouter();
@@ -26,6 +27,21 @@ export function OnlineGameScreen({ gameId }: { gameId: string }) {
   if (!snap) return <BoardSkeleton label={connection === "live" ? "Joining the table…" : "Reconnecting…"} />;
 
   const isPlayer = Boolean(snap.me);
+  const mePlayer = snap.view.players.find((p) => p.id === snap.me?.playerId) ?? null;
+  // A forfeited seat is out of this match for good, so the board is closed to it.
+  if (mePlayer?.status === "forfeited")
+    return (
+      <StateScreen
+        kind="custom"
+        title="You forfeited this match"
+        text="Your seat was given up and this match counts as a loss. You left the room, so you cannot rejoin it — start a new match whenever you like."
+      >
+        <ButtonLink href="/play" variant="primary">
+          Start a new match
+        </ButtonLink>
+        <ButtonLink href="/">Home</ButtonLink>
+      </StateScreen>
+    );
   const roomLink = `/room/${snap.roomId}`;
   return (
     <GameBoard
@@ -40,8 +56,11 @@ export function OnlineGameScreen({ gameId }: { gameId: string }) {
       feed={feed}
       connection={connection}
       onLeave={async () => {
-        if (isPlayer && snap.status === "active" && snap.view.players.find((p) => p.id === snap.me?.playerId)?.status === "active") await act({ type: "LEAVE_GAME" });
-        router.push("/");
+        if (isPlayer && snap.status === "active" && mePlayer?.status === "active") {
+          await act({ type: "LEAVE_GAME" });
+          toast("You forfeited. This match counts as a loss — start a new one any time.");
+        }
+        router.push("/play");
       }}
       onPlayAgain={() => router.push(roomLink)}
       playAgainLabel="Rematch lobby"

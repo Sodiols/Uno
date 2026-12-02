@@ -512,7 +512,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           </div>
           {connection !== "live" ? (
             <div role="status" className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-[#3a1418] px-4 py-1.5 text-[13px]">
-              {connection === "reconnecting" ? "Reconnecting… your seat is safe" : "Offline. Retrying…"}
+              {connection === "reconnecting" ? "Reconnecting… stay online or you forfeit" : "Offline. A long disconnect forfeits the match"}
             </div>
           ) : null}
         </section>
@@ -664,13 +664,13 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           onGive={(face, giveMode, cardId) => onOwnerGive?.(face, giveMode, cardId)}
         />
       ) : null}
-      <Dialog open={confirmLeave} onOpenChange={setConfirmLeave} title={mode === "online" ? "Forfeit the match?" : "Leave this game?"} description={mode === "online" ? "Your seat is given up and the match counts as a loss. Other players carry on." : "Your game is saved on this device. You can resume it from Play vs bots."}>
+      <Dialog open={confirmLeave} onOpenChange={setConfirmLeave} title={mode === "online" ? "Forfeit the match?" : "Leave this game?"} description={mode === "online" ? "You give up your seat and lose the match, and you leave this room — you cannot rejoin it. Everyone else carries on." : "Your game is saved on this device. You can resume it from Play vs bots."}>
         <div className="flex gap-2.5">
           <Button className="flex-1" onClick={() => setConfirmLeave(false)}>
             Stay
           </Button>
           <Button variant="danger" className="flex-1" onClick={() => { setConfirmLeave(false); onLeave(); }}>
-            {mode === "online" ? "Forfeit" : "Leave"}
+            {mode === "online" ? "Forfeit and leave" : "Leave"}
           </Button>
         </div>
       </Dialog>

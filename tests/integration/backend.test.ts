@@ -171,19 +171,38 @@ describe("timeouts, bots and reconnection", () => {
     }
   });
 
-  it("a disconnected player is covered by a bot and reclaims the seat on return", async () => {
+  it("a disconnected player forfeits, loses and leaves the room", async () => {
     const g = await startedGame(t);
-    let s = await state(g.gameId);
-    const actor = s.players[actorIndex(s)!].id;
+    const s0 = await state(g.gameId);
+    const actor = s0.players[actorIndex(s0)!].id;
+    const other = actor === g.a ? g.b : g.a;
     await t.pg.query(`update public.game_players set last_seen_at = now() - interval '2 minutes' where game_id = $1 and user_id = $2`, [g.gameId, actor]);
-    await setDue(g.gameId);
-    await processDue(t.db, g.gameId);
-    const ctl = async () => (await t.pg.query<{ controller: string }>(`select controller from public.game_players where game_id = $1 and user_id = $2`, [g.gameId, actor])).rows[0].controller;
-    expect(await ctl()).toBe("takeover");
-    expect(await t.db.rpc("game_heartbeat", { p_user: actor, p_game: g.gameId })).toBe(true);
-    expect(await ctl()).toBe("human");
-    s = await state(g.gameId);
-    expect(s.players.flatMap((p) => p.hand).length + s.drawPile.length + s.discardPile.length).toBe(108);
+    expect((await processDue(t.db, g.gameId))?.ok).toBe(true);
+    const s = await state(g.gameId);
+    expect(s.players.find((p) => p.id === actor)!.status).toBe("forfeited");
+    // One seat left, so the match ends: the leaver takes the loss, the other player wins.
+    expect(s.phase).toBe("MATCH_FINISHED");
+    expect(s.winnerId).toBe(other);
+    const results = (await t.pg.query<{ user_id: string; result: string }>(`select user_id, result from public.match_results where game_id = $1 order by result`, [g.gameId])).rows;
+    expect(results).toEqual([
+      { user_id: actor, result: "forfeit" },
+      { user_id: other, result: "win" },
+    ]);
+    // Out of the room for this match, and free to start another.
+    expect((await t.pg.query(`select 1 from public.room_players where room_id = $1 and user_id = $2`, [g.roomId, actor])).rows).toHaveLength(0);
+    expect(await t.db.rpc("in_active_game", { p_user: actor })).toBeNull();
+  });
+
+  it("a forfeit in a bigger game leaves the others playing", async () => {
+    const g = await startedGame(t, { bots: ["easy"] });
+    await t.pg.query(`update public.game_players set last_seen_at = now() - interval '2 minutes' where game_id = $1 and user_id = $2`, [g.gameId, g.a]);
+    expect((await processDue(t.db, g.gameId))?.ok).toBe(true);
+    const s = await state(g.gameId);
+    expect(s.players.find((p) => p.id === g.a)!.status).toBe("forfeited");
+    expect(s.phase).not.toBe("MATCH_FINISHED");
+    expect((await t.pg.query(`select 1 from public.room_players where room_id = $1 and user_id = $2`, [g.roomId, g.a])).rows).toHaveLength(0);
+    expect(await t.db.rpc("in_active_game", { p_user: g.a })).toBeNull();
+    expect((await t.db.rpc<{ room_id?: string }>("create_room", { p_user: g.a, p_code: "FRFGT2", p_capacity: 2, p_allow_spectators: false, p_name: "A", p_avatar: "red-oval", p_bots: [] })).room_id).toBeTruthy();
   });
 
   it("stored private views match the authoritative hands (refresh recovery)", async () => {
