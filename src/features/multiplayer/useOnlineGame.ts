@@ -5,6 +5,7 @@ import type { SeatMeta } from "@/components/game/types";
 import { toast } from "@/components/ui/Toast";
 import type { OwnerFace, OwnerGiveMode } from "@/lib/game/owner";
 import type { PrivateView, PublicView } from "@/lib/game/projections";
+import { DISCONNECT_GRACE_SECONDS } from "@/lib/game/constants";
 import type { GameAction, GameEvent } from "@/lib/game/types";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { api, ApiError } from "./api";
@@ -31,6 +32,8 @@ export function useOnlineGame(gameId: string, userId: string | null) {
   const [busy, setBusy] = useState(false);
   const [connection, setConnection] = useState<"live" | "reconnecting" | "offline">("live");
   const [online, setOnline] = useState<Set<string>>(new Set());
+  // When the server last heard from this seat. A failed heartbeat starts the forfeit countdown.
+  const [lastContact, setLastContact] = useState(() => Date.now());
   const version = useRef(0);
   const loading = useRef(false);
   const again = useRef(false);
@@ -135,6 +138,7 @@ export function useOnlineGame(gameId: string, userId: string | null) {
   const nudge = useCallback(async () => {
     try {
       const r = await api<{ advanced: boolean }>(`/api/games/${gameId}/heartbeat`);
+      setLastContact(Date.now());
       if (r.advanced) void refresh();
     } catch {
       setConnection("reconnecting");
@@ -209,5 +213,7 @@ export function useOnlineGame(gameId: string, userId: string | null) {
   );
 
   const seats = snap ? Object.fromEntries(Object.entries(snap.seats).map(([k, s]) => [k, s.isBot ? s : { ...s, connected: online.size ? online.has(k) || Boolean(s.connected) : s.connected }])) : {};
-  return { snap: snap ? { ...snap, seats } : null, error, feed, busy, connection, act, ownerGive, refresh };
+  // The server forfeits a seat whose heartbeat stops, so count down from the last contact it saw.
+  const forfeitAt = connection === "live" ? null : lastContact + DISCONNECT_GRACE_SECONDS * 1000;
+  return { snap: snap ? { ...snap, seats } : null, error, feed, busy, connection, forfeitAt, act, ownerGive, refresh };
 }

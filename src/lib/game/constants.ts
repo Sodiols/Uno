@@ -9,6 +9,8 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
 export const TARGET_SCORE = 500;
 export const UNO_PENALTY = 2;
-export const TURN_SECONDS = 30;
+export const TURN_SECONDS = 20;
+/** Seconds of silence from a player before the server forfeits their seat. */
+export const DISCONNECT_GRACE_SECONDS = 45;
 
 export const COLOR_LABEL: Record<CardColor, string> = { red: "Red", yellow: "Yellow", green: "Green", blue: "Blue" };

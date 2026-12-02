@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { botAction, botDelay, emptyMemory, observe, type BotLevel, type BotMemory } from "@/lib/game/bots";
-import { TURN_SECONDS } from "@/lib/game/constants";
+import { DISCONNECT_GRACE_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
 import { actorIndex, applyAction, assertInvariants, createMatch } from "@/lib/game/engine";
 import { ownerSwap, type OwnerFace, type OwnerGiveMode } from "@/lib/game/owner";
 import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/projections";
@@ -10,11 +10,7 @@ import type { Actor, GameAction, GameEvent, GameState, Rng } from "@/lib/game/ty
 import type { Db } from "@/server/db";
 import { isOwnerUser } from "@/server/owner";
 
-/**
- * Seconds without a heartbeat before a player forfeits. A short grace absorbs a refresh or a
- * dropped connection; past it the seat is given up, which ends the match for that player.
- */
-export const DISCONNECT_GRACE_SECONDS = 45;
+export { DISCONNECT_GRACE_SECONDS };
 const ROUND_BREAK_SECONDS = 12;
 
 export interface GamePlayerRow {

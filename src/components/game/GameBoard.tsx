@@ -73,7 +73,7 @@ function describe(e: GameEvent, name: (id: string) => string, meId: string | nul
   }
 }
 
-export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, feed, connection, onLeave, onPlayAgain, playAgainLabel, onOwnerGive }: BoardProps) {
+export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, feed, connection, forfeitAt, onLeave, onPlayAgain, playAgainLabel, onOwnerGive }: BoardProps) {
   const settings = useSettings();
   // For-fun tools belong to the owner's own seat. Online, the server re-checks the account and
   // only ever swaps cards in the seat that account holds.
@@ -150,7 +150,8 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
     if (myTurn) playSound("turn");
   }, [feed, myTurn, meId]);
 
-  const now = useNow(Boolean(deadline));
+  const now = useNow(Boolean(deadline) || connection !== "live");
+  const forfeitIn = forfeitAt ? Math.max(0, Math.ceil((forfeitAt - now) / 1000)) : null;
   const remaining = deadline ? Math.max(0, deadline - now) : null;
   const progress = remaining !== null && view.phase !== "ROUND_FINISHED" ? Math.min(1, remaining / (TURN_SECONDS * 1000)) : null;
 
@@ -474,11 +475,19 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -6, scale: 0.96 }}
                     transition={{ type: "spring", stiffness: 520, damping: 34 }}
-                    className={`mt-5 flex items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[13px] font-semibold shadow-[0_8px_24px_rgb(0_0_0/0.4)] md:mt-8 md:text-[14px] [@media(max-height:560px)]:mt-3 ${myTurn ? "bg-white text-black" : "bg-black/55 text-white"}`}
+                    className={`mt-5 flex max-w-[calc(100vw-24px)] items-center gap-2 rounded-full py-1 pl-1 pr-2 text-[13px] font-semibold shadow-[0_8px_24px_rgb(0_0_0/0.4)] md:mt-8 md:text-[14px] [@media(max-height:560px)]:mt-3 ${myTurn ? "bg-white text-black" : "bg-black/55 text-white"}`}
                     role="status"
                   >
                     <Avatar avatar={seats[view.actorId ?? view.currentPlayerId]?.avatar ?? "red-oval"} name={nameOf(view.actorId ?? view.currentPlayerId)} size={26} />
-                    {status}
+                    <span className="truncate">{status}</span>
+                    {remaining !== null ? (
+                      <span
+                        aria-label={`${Math.ceil(remaining / 1000)} seconds left`}
+                        className={`num ml-auto min-w-9 shrink-0 rounded-full px-1.5 py-0.5 text-center text-[12px] font-bold tabular-nums ${remaining < 5_000 ? "bg-[#D6222D] text-white" : myTurn ? "bg-black/10 text-black" : "bg-white/15 text-white"}`}
+                      >
+                        {Math.ceil(remaining / 1000)}s
+                      </span>
+                    ) : null}
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -511,8 +520,9 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
             </div>
           </div>
           {connection !== "live" ? (
-            <div role="status" className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-[#3a1418] px-4 py-1.5 text-[13px]">
-              {connection === "reconnecting" ? "Reconnecting… stay online or you forfeit" : "Offline. A long disconnect forfeits the match"}
+            <div role="status" aria-live="off" className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-[#3a1418] px-4 py-1.5 text-[13px]">
+              {connection === "reconnecting" ? "Reconnecting… " : "Offline. "}
+              {forfeitIn === null ? "your seat is at risk" : forfeitIn > 0 ? `you forfeit the match in ${forfeitIn}s` : "forfeiting this match now…"}
             </div>
           ) : null}
         </section>

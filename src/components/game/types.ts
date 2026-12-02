@@ -26,6 +26,8 @@ export interface BoardProps {
   /** Latest accepted events (for sound, announcements, bursts), keyed by version. */
   feed: { version: number; events: GameEvent[] } | null;
   connection: "live" | "reconnecting" | "offline";
+  /** Epoch ms at which a still-disconnected seat forfeits, for the reconnect countdown. */
+  forfeitAt?: number | null;
   onLeave: () => void;
   onPlayAgain?: () => void;
   playAgainLabel?: string;

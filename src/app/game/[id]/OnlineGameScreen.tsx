@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/Toast";
 export function OnlineGameScreen({ gameId }: { gameId: string }) {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const { snap, error, feed, busy, connection, act, ownerGive } = useOnlineGame(gameId, user?.id ?? null);
+  const { snap, error, feed, busy, connection, forfeitAt, act, ownerGive } = useOnlineGame(gameId, user?.id ?? null);
 
   if (!isSupabaseConfigured()) return <StateScreen kind="not-configured" />;
   if (!loading && !user) return <StateScreen kind="unauthorized" />;
@@ -55,6 +55,7 @@ export function OnlineGameScreen({ gameId }: { gameId: string }) {
       deadline={snap.deadline}
       feed={feed}
       connection={connection}
+      forfeitAt={forfeitAt}
       onLeave={async () => {
         if (isPlayer && snap.status === "active" && mePlayer?.status === "active") {
           await act({ type: "LEAVE_GAME" });
