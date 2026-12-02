@@ -271,6 +271,20 @@ export async function ownerGive(
 }
 
 /**
+ * Forfeits one player's seat in an active game, whatever the reason (a disconnect, or the account
+ * being deleted). Returns null when there is nothing to give up.
+ */
+export async function forfeitSeat(db: Db, gameId: string, userId: string, rng: Rng = secureRng): Promise<ServiceResult | null> {
+  const got = await load(db, gameId);
+  if (!got || got.loaded.game.status !== "active") return null;
+  const { loaded, state } = got;
+  const me = loaded.players.find((p) => p.user_id === userId);
+  if (!me || state.players[me.seat].status !== "active") return null;
+  const id = deterministicId(`leave:${gameId}:${state.version}:${me.player_key}`);
+  return commitStep(db, loaded, state, { kind: "player", id: me.player_key }, { type: "LEAVE_GAME" }, id, userId, rng);
+}
+
+/**
  * Advances a game whose bot or deadline is due. Safe to call from any number of clients and
  * the cron job at once: the action id is derived from the version, so only one commit lands.
  */

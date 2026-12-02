@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { botAction, emptyMemory } from "@/lib/game/bots";
 import { actorIndex } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
-import { processDue, startGame, submitAction } from "@/server/game/service";
+import { forfeitSeat, processDue, startGame, submitAction } from "@/server/game/service";
 import { createTestDb, type TestDb } from "./db";
 import { join, makeRoom, ready, startedGame } from "./fixtures";
 
@@ -191,6 +191,17 @@ describe("timeouts, bots and reconnection", () => {
     // Out of the room for this match, and free to start another.
     expect((await t.pg.query(`select 1 from public.room_players where room_id = $1 and user_id = $2`, [g.roomId, actor])).rows).toHaveLength(0);
     expect(await t.db.rpc("in_active_game", { p_user: actor })).toBeNull();
+  });
+
+  it("forfeitSeat gives up a departing account's seat and its room", async () => {
+    const g = await startedGame(t);
+    expect((await forfeitSeat(t.db, g.gameId, g.a))?.ok).toBe(true);
+    const s = await state(g.gameId);
+    expect(s.players.find((p) => p.id === g.a)!.status).toBe("forfeited");
+    expect((await t.pg.query(`select 1 from public.room_players where room_id = $1 and user_id = $2`, [g.roomId, g.a])).rows).toHaveLength(0);
+    expect(await t.db.rpc("in_active_game", { p_user: g.a })).toBeNull();
+    // A second call has nothing left to give up.
+    expect(await forfeitSeat(t.db, g.gameId, g.a)).toBeNull();
   });
 
   it("a forfeit in a bigger game leaves the others playing", async () => {

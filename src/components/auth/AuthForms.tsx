@@ -91,7 +91,9 @@ export function LoginForm() {
           const { error: e } = await getBrowserClient()!.auth.signInWithPassword({ email: email.trim(), password });
           if (e) throw new Error(explain(e.message));
           await refreshProfile();
-          router.push(params.get("next")?.startsWith("/") ? params.get("next")! : "/");
+          // Only same-site paths: "//evil.com" also starts with "/" but leaves the site.
+          const next = params.get("next");
+          router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
         })}
       >
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
