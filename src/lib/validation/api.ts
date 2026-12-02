@@ -24,6 +24,7 @@ export const roomOpSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("options"), capacity: z.number().int().min(2).max(10), allowSpectators: z.boolean() }),
   z.object({ op: z.literal("leave") }),
   z.object({ op: z.literal("heartbeat") }),
+  z.object({ op: z.literal("prune") }),
   z.object({ op: z.literal("start") }),
 ]);
 

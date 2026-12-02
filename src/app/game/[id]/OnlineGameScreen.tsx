@@ -34,7 +34,7 @@ export function OnlineGameScreen({ gameId }: { gameId: string }) {
       <StateScreen
         kind="custom"
         title="You forfeited this match"
-        text="Your seat was given up and this match counts as a loss. You left the room, so you cannot rejoin it — start a new match whenever you like."
+        text="Your seat was given up and the match counts as a loss. You were removed from the room, so you cannot rejoin or watch this match — start a new one whenever you like."
       >
         <ButtonLink href="/play" variant="primary">
           Start a new match

@@ -10,6 +10,10 @@ export const MAX_PLAYERS = 10;
 export const TARGET_SCORE = 500;
 export const UNO_PENALTY = 2;
 export const TURN_SECONDS = 20;
+/** Seconds between rounds, before the next deal. */
+export const ROUND_BREAK_SECONDS = 12;
+/** Seconds of silence from a player before we stop treating them as present. */
+export const PRESENCE_SECONDS = 30;
 /** Seconds of silence from a player before the server forfeits their seat. */
 export const DISCONNECT_GRACE_SECONDS = 45;
 

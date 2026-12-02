@@ -2,7 +2,7 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Bot, Check, Copy, Crown, Link2, UserMinus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GuestGate } from "@/components/auth/GuestGate";
 import { Page, Panel } from "@/components/layout/Page";
 import { Avatar } from "@/components/ui/Avatar";
@@ -104,7 +104,12 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
       channel = supabase.channel(`room:${room.id}`, { config: { private: true } });
       channel.on("broadcast", { event: "room" }, () => void load()).subscribe();
     })();
-    const beat = () => api(`/api/rooms/${room.id}`, { body: { op: "heartbeat" } }).catch(() => undefined);
+    // The heartbeat says we are here; the prune drops whoever closed their tab and moves the
+    // host off a seat that has gone quiet.
+    const beat = () => {
+      void api(`/api/rooms/${room.id}`, { body: { op: "heartbeat" } }).catch(() => undefined);
+      void api(`/api/rooms/${room.id}`, { body: { op: "prune" } }).catch(() => undefined);
+    };
     void beat();
     const t = setInterval(() => {
       void beat();
@@ -121,6 +126,15 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
   useEffect(() => {
     if (room?.status === "playing" && room.game_id) router.push(`/game/${room.game_id}`);
   }, [room?.status, room?.game_id, router]);
+
+  // Hosting can move to us while we watch (the old host went quiet), so say so once.
+  const knownHost = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!room) return;
+    const prev = knownHost.current;
+    knownHost.current = room.host_id;
+    if (prev !== undefined && prev !== room.host_id && room.host_id === user?.id) toast("The host left, so you are hosting now.");
+  }, [room, user?.id]);
 
   const op = async (body: Record<string, unknown>, label: string) => {
     if (!room) return;
@@ -166,6 +180,8 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
     setTimeout(() => setCopied(null), 1600);
   };
   const fresh = (m: Member) => now - Date.parse(m.last_seen_at) < 45_000;
+  const host = players.find((p) => p.user_id === room.host_id);
+  const hostAway = Boolean(host && !host.is_bot && !fresh(host));
 
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
@@ -176,6 +192,11 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
           </h2>
           {room.status === "closed" ? <span className="text-[13px] text-negative">This room is closed.</span> : null}
         </div>
+        {hostAway ? (
+          <p className="mt-3 rounded-[12px] bg-raised px-3 py-2 text-[13px] text-[#F5D523]" role="status">
+            The host is away. Hosting moves to the next player who is here, and absent players are dropped after a minute.
+          </p>
+        ) : null}
         <ul className="mt-4 flex flex-col gap-1.5">
           {players.map((p) => (
             <li key={p.id} className="flex items-center gap-3 rounded-[14px] bg-raised px-3 py-2.5">

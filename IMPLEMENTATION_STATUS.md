@@ -16,7 +16,7 @@ Last updated: 2026-11-29.
 | Schema, RLS, grants, functions apply on real Postgres | ✅ | PGlite integration and security tests (`tests/integration`, `tests/security`) |
 | Rooms, capacity, host auth, host migration, start-once | ✅ | integration tests |
 | CAS concurrency, idempotency, stale versions, racing ticks | ✅ | integration tests |
-| Timeouts, online bots, takeover and reclaim | ✅ | integration tests |
+| Timeouts, online bots, disconnects and forfeits | ✅ | integration tests |
 | Full online match to 500, stats exactly once, rematch lobby | ✅ | integration test (server service + SQL; no HTTP) |
 | Matchmaking pairing, duplicates, cancel, expiry | ✅ | integration tests |
 | Hand privacy, secret tables, function execute rights, Realtime topic authorization | ✅ | `tests/security/rls.test.ts` |

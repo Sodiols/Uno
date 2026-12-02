@@ -5,7 +5,7 @@ import type { SeatMeta } from "@/components/game/types";
 import { toast } from "@/components/ui/Toast";
 import type { OwnerFace, OwnerGiveMode } from "@/lib/game/owner";
 import type { PrivateView, PublicView } from "@/lib/game/projections";
-import { DISCONNECT_GRACE_SECONDS } from "@/lib/game/constants";
+import { DISCONNECT_GRACE_SECONDS, PRESENCE_SECONDS } from "@/lib/game/constants";
 import type { GameAction, GameEvent } from "@/lib/game/types";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { api, ApiError } from "./api";
@@ -34,6 +34,9 @@ export function useOnlineGame(gameId: string, userId: string | null) {
   const [online, setOnline] = useState<Set<string>>(new Set());
   // When the server last heard from this seat. A failed heartbeat starts the forfeit countdown.
   const [lastContact, setLastContact] = useState(() => Date.now());
+  // The server's own timestamp for our last heartbeat: the countdown is anchored to it so a slow
+  // or skewed local clock cannot show a forfeit that is not happening yet.
+  const [serverSeen, setServerSeen] = useState<number | null>(null);
   const version = useRef(0);
   const loading = useRef(false);
   const again = useRef(false);
@@ -50,7 +53,7 @@ export function useOnlineGame(gameId: string, userId: string | null) {
     try {
       const [game, players, hand] = await Promise.all([
         supabase.from("games").select("public_state, version, status, room_id, turn_deadline, bot_due_at").eq("id", gameId).maybeSingle(),
-        supabase.from("game_players").select("player_key, user_id, avatar, is_bot, bot_level, controller, last_seen_at").eq("game_id", gameId),
+        supabase.from("game_players").select("player_key, user_id, avatar, is_bot, bot_level, last_seen_at").eq("game_id", gameId),
         supabase.from("player_hands").select("private_view, version").eq("game_id", gameId).maybeSingle(),
       ]);
       if (game.error || players.error) throw new Error("fetch failed");
@@ -61,14 +64,18 @@ export function useOnlineGame(gameId: string, userId: string | null) {
       version.current = v;
       const now = Date.now();
       const seats: Record<string, SeatMeta> = {};
-      for (const p of players.data ?? [])
+      for (const p of players.data ?? []) {
+        const seen = Date.parse(p.last_seen_at);
         seats[p.player_key] = {
           avatar: p.avatar,
           isBot: p.is_bot,
           botLevel: p.bot_level,
-          connected: p.is_bot ? null : now - Date.parse(p.last_seen_at) < 30_000,
-          covered: p.controller === "takeover",
+          connected: p.is_bot ? null : now - seen < PRESENCE_SECONDS * 1000,
+          lastSeenAt: p.is_bot ? null : seen,
         };
+      }
+      const mine = (players.data ?? []).find((p) => p.user_id === userId);
+      if (mine) setServerSeen(Date.parse(mine.last_seen_at));
       setSnap({
         view: game.data.public_state as PublicView,
         // A hand from an older version than the game row would be stale: refetch shortly.
@@ -139,6 +146,7 @@ export function useOnlineGame(gameId: string, userId: string | null) {
     try {
       const r = await api<{ advanced: boolean }>(`/api/games/${gameId}/heartbeat`);
       setLastContact(Date.now());
+      setConnection("live");
       if (r.advanced) void refresh();
     } catch {
       setConnection("reconnecting");
@@ -214,6 +222,6 @@ export function useOnlineGame(gameId: string, userId: string | null) {
 
   const seats = snap ? Object.fromEntries(Object.entries(snap.seats).map(([k, s]) => [k, s.isBot ? s : { ...s, connected: online.size ? online.has(k) || Boolean(s.connected) : s.connected }])) : {};
   // The server forfeits a seat whose heartbeat stops, so count down from the last contact it saw.
-  const forfeitAt = connection === "live" ? null : lastContact + DISCONNECT_GRACE_SECONDS * 1000;
+  const forfeitAt = connection === "live" ? null : Math.max(serverSeen ?? 0, lastContact) + DISCONNECT_GRACE_SECONDS * 1000;
   return { snap: snap ? { ...snap, seats } : null, error, feed, busy, connection, forfeitAt, act, ownerGive, refresh };
 }

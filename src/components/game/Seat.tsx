@@ -20,6 +20,7 @@ export function Seat({
   compact,
   bursts,
   progress,
+  forfeitIn,
 }: {
   player: PublicPlayer;
   meta: SeatMeta;
@@ -28,10 +29,12 @@ export function Seat({
   compact: boolean;
   bursts: Burst[];
   progress: number | null;
+  /** Seconds until this disconnected seat is removed from the match. */
+  forfeitIn?: number | null;
 }) {
   const out = player.status === "forfeited";
   const backs = Math.min(player.cardCount, compact ? 0 : 6);
-  const status = out ? "Left the match" : meta.covered ? "Away, bot covering" : meta.connected === false ? "Reconnecting" : null;
+  const status = out ? "Left the match" : meta.connected === false ? "Reconnecting" : null;
   return (
     <motion.div
       animate={{ scale: active ? 1.08 : 1 }}
@@ -39,7 +42,7 @@ export function Seat({
       className={`relative flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3.5 transition-[background-color,color,box-shadow] duration-300 ${
         active ? "bg-white text-black shadow-[0_0_0_3px_rgb(255_255_255/0.25),0_10px_30px_rgb(0_0_0/0.5)]" : "bg-surface/95 text-white"
       } ${out ? "opacity-45" : ""}`}
-      aria-label={`${player.name}${meta.isBot ? ", bot" : ""}: ${player.cardCount} ${player.cardCount === 1 ? "card" : "cards"}, ${player.score} points${active ? ", their turn" : ""}${player.unoDeclared ? ", declared UNO" : ""}${status ? `, ${status}` : ""}`}
+      aria-label={`${player.name}${meta.isBot ? ", bot" : ""}: ${player.cardCount} ${player.cardCount === 1 ? "card" : "cards"}, ${player.score} points${active ? ", their turn" : ""}${player.unoDeclared ? ", declared UNO" : ""}${status ? `, ${status}` : ""}${forfeitIn != null ? `, forfeits in ${forfeitIn} seconds` : ""}`}
       role="group"
     >
       <span className="relative">
@@ -51,7 +54,7 @@ export function Seat({
         ) : active ? (
           <span className="absolute -inset-[3px] rounded-full ring-[2.5px] ring-black" aria-hidden />
         ) : null}
-        {meta.connected === false || meta.covered ? (
+        {meta.connected === false ? (
           <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-[#3a1418]" aria-hidden>
             <WifiOff size={10} />
           </span>
@@ -66,6 +69,11 @@ export function Seat({
         <span className={`num whitespace-nowrap text-[12px] ${active ? "text-black/65" : "text-muted"}`}>
           {player.cardCount} {player.cardCount === 1 ? "card" : "cards"} · {player.score}
         </span>
+        {meta.connected === false && forfeitIn != null ? (
+          <span className={`num whitespace-nowrap text-[11px] font-semibold ${active ? "text-[#9c1618]" : "text-[#ff9a9a]"}`}>
+            {forfeitIn > 0 ? `${forfeitIn}s to forfeit` : "Forfeiting…"}
+          </span>
+        ) : null}
       </span>
       {backs > 0 ? (
         <span className="ml-1 hidden items-center md:flex" aria-hidden>

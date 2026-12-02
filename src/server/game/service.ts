@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { botAction, botDelay, emptyMemory, observe, type BotLevel, type BotMemory } from "@/lib/game/bots";
-import { DISCONNECT_GRACE_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
+import { DISCONNECT_GRACE_SECONDS, PRESENCE_SECONDS, ROUND_BREAK_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
 import { actorIndex, applyAction, assertInvariants, createMatch } from "@/lib/game/engine";
 import { ownerSwap, type OwnerFace, type OwnerGiveMode } from "@/lib/game/owner";
 import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/projections";
@@ -11,7 +11,6 @@ import type { Db } from "@/server/db";
 import { isOwnerUser } from "@/server/owner";
 
 export { DISCONNECT_GRACE_SECONDS };
-const ROUND_BREAK_SECONDS = 12;
 
 export interface GamePlayerRow {
   player_key: string;
@@ -21,7 +20,7 @@ export interface GamePlayerRow {
   avatar: string;
   is_bot: boolean;
   bot_level: BotLevel | null;
-  controller: "human" | "bot" | "takeover";
+  controller: "human" | "bot";
   last_seen_at: string;
 }
 interface LoadedGame {
@@ -228,8 +227,6 @@ export async function submitAction(
   if (!me) return fail(403, "NOT_A_PLAYER", "Only seated players can act.");
   if (loaded.game.status !== "active") return fail(409, "MATCH_OVER", "The match is over.", state.version);
   if (state.version !== req.expectedVersion) return fail(409, "VERSION_CONFLICT", "The game moved on; your view has been refreshed.", state.version);
-  if (me.controller === "takeover") await db.rpc("set_controller", { p_game: gameId, p_key: me.player_key, p_controller: "human" });
-  loaded.players = loaded.players.map((p) => (p.player_key === me.player_key ? { ...p, controller: "human" } : p));
   return commitStep(db, loaded, state, { kind: "player", id: me.player_key }, req.action, req.actionId, userId, rng);
 }
 
@@ -312,6 +309,12 @@ export async function processDue(db: Db, gameId: string, now = Date.now(), rng: 
     return a ? { p, a } : null;
   };
   const actor = actorIndex(state);
+  const actorRow = actor === null ? null : loaded.players[actor];
+  // A human whose heartbeat has stopped cannot see the table, so their turn is held until the
+  // forfeit grace runs out instead of spending their cards for them.
+  const actorAway = Boolean(
+    actorRow && actorRow.controller === "human" && actorRow.user_id && seen(actorRow) > PRESENCE_SECONDS * 1000,
+  );
   const botSeats = loaded.players.filter((p) => p.controller !== "human" && state.players[p.seat].status === "active");
   if (botDue || deadlineDue) {
     // UNO catches and declarations by bots that are not the actor come first.
@@ -320,7 +323,6 @@ export async function processDue(db: Db, gameId: string, now = Date.now(), rng: 
       const d = asBot(p);
       if (d && (d.a.type === "CATCH_UNO" || d.a.type === "DECLARE_UNO")) return commitStep(db, loaded, state, { kind: "player", id: p.player_key }, d.a, id, null, rng);
     }
-    const actorRow = actor === null ? null : loaded.players[actor];
     if (actorRow && actorRow.controller !== "human") {
       const d = asBot(actorRow);
       if (d) return commitStep(db, loaded, state, { kind: "player", id: actorRow.player_key }, d.a, id, null, rng);
@@ -331,6 +333,7 @@ export async function processDue(db: Db, gameId: string, now = Date.now(), rng: 
     await db.rpc("clear_bot_due", { p_game: gameId, p_version: state.version });
     return null;
   }
+  if (actorAway) return null;
   if (state.phase === "ROUND_FINISHED") return commitStep(db, loaded, state, { kind: "system" }, { type: "START_NEXT_ROUND" }, id, null, rng);
   return commitStep(db, loaded, state, { kind: "system" }, { type: "HANDLE_TURN_TIMEOUT" }, id, null, rng);
 }

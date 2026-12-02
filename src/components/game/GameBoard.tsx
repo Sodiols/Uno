@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { COLOR_LABEL, TURN_SECONDS } from "@/lib/game/constants";
+import { COLOR_LABEL, DISCONNECT_GRACE_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
 import { assetKey, cardName, createDeck } from "@/lib/game/deck";
 import { playableIds } from "@/lib/game/projections";
 import { isDrawFourLegal } from "@/lib/game/rules";
@@ -41,6 +41,43 @@ function useNow(active: boolean) {
   return now;
 }
 
+/** The shared turn clock: a depleting ring and seconds, visible to everyone at the table. */
+function TurnClock({ remaining, myTurn, name, waiting }: { remaining: number; myTurn: boolean; name: string | null; waiting: boolean }) {
+  const secs = Math.max(0, Math.ceil(remaining / 1000));
+  // This is the only clock on the board, so it carries the warning in shape as well as colour.
+  const urgent = !waiting && remaining > 0 && remaining <= 5_000;
+  const frac = Math.max(0, Math.min(1, remaining / (TURN_SECONDS * 1000)));
+  return (
+    <span
+      role="timer"
+      aria-label={waiting ? "Waiting for the server" : myTurn ? `Your turn: ${secs} seconds left` : `${name ?? "The current player"}: ${secs} seconds left`}
+      className={`flex shrink-0 items-center gap-1 rounded-full py-1 pl-1.5 pr-2 text-[12px] font-bold tabular-nums transition-colors duration-300 md:text-[13px] ${
+        urgent ? "bg-[#D6222D] text-white ring-2 ring-[#ff8a8a]" : myTurn ? "bg-white text-black" : "bg-raised text-white"
+      }`}
+    >
+      <svg viewBox="0 0 32 32" className="size-4 -rotate-90" aria-hidden>
+        <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="4" />
+        <circle
+          cx="16"
+          cy="16"
+          r="13"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={`${frac * 81.68} 81.68`}
+        />
+      </svg>
+      {urgent ? (
+        <span aria-hidden className="grid size-3.5 shrink-0 place-items-center rounded-full bg-white/30 text-[9px] leading-none">
+          !
+        </span>
+      ) : null}
+      <span className="num">{waiting ? "…" : `${secs}s`}</span>
+    </span>
+  );
+}
+
 function describe(e: GameEvent, name: (id: string) => string, meId: string | null): string | null {
   const who = (id: string) => (id === meId ? "You" : name(id));
   switch (e.type) {
@@ -59,7 +96,7 @@ function describe(e: GameEvent, name: (id: string) => string, meId: string | nul
     case "DIRECTION_CHANGED":
       return `Play now goes ${e.direction === 1 ? "clockwise" : "counter-clockwise"}.`;
     case "TURN_TIMED_OUT":
-      return `${who(e.playerId)} ran out of time.`;
+      return e.playerId === meId ? "Your time ran out, so no card was played." : `${who(e.playerId)} ran out of time.`;
     case "PLAYER_LEFT":
       return `${name(e.playerId)} left the match.`;
     case "ROUND_STARTED":
@@ -73,7 +110,7 @@ function describe(e: GameEvent, name: (id: string) => string, meId: string | nul
   }
 }
 
-export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, feed, connection, forfeitAt, onLeave, onPlayAgain, playAgainLabel, onOwnerGive }: BoardProps) {
+export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, breakDeadline, feed, connection, forfeitAt, onLeave, onPlayAgain, playAgainLabel, onOwnerGive, onTurnHold }: BoardProps) {
   const settings = useSettings();
   // For-fun tools belong to the owner's own seat. Online, the server re-checks the account and
   // only ever swaps cards in the seat that account holds.
@@ -113,6 +150,9 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
     setSeenVersion(view.version);
     setSelected(null);
     setDrag(null);
+    // A decision the table moved past (a timed-out turn, a catch) must not leave its dialog open.
+    setColorFor(null);
+    setBluff(null);
     if (hand.length !== 2) setUnoArmed(false);
   }
   const [dealtRound, setDealtRound] = useState<number | null>(null);
@@ -147,13 +187,76 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
       else if (e.type === "ROUND_FINISHED") playSound("round");
       else if (e.type === "MATCH_FINISHED") playSound("match");
     }
+    // A lapsed turn says what did not happen, so nobody hunts for the card they meant to play.
+    if (feed.events.some((e) => e.type === "TURN_TIMED_OUT" && e.playerId === meId) && !feed.events.some((e) => e.type === "PLAYER_LEFT" && e.playerId === meId))
+      toast("Your time ran out, so no card was played.");
     if (myTurn) playSound("turn");
   }, [feed, myTurn, meId]);
 
-  const now = useNow(Boolean(deadline) || connection !== "live");
+  const live = view.phase !== "ROUND_FINISHED" && view.phase !== "MATCH_FINISHED" && view.phase !== "ABANDONED";
+  const anyAway = Object.values(seats).some((s) => s.connected === false);
+  const now = useNow(Boolean(deadline) || Boolean(breakDeadline) || connection !== "live" || anyAway);
   const forfeitIn = forfeitAt ? Math.max(0, Math.ceil((forfeitAt - now) / 1000)) : null;
   const remaining = deadline ? Math.max(0, deadline - now) : null;
+  const secs = remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
   const progress = remaining !== null && view.phase !== "ROUND_FINISHED" ? Math.min(1, remaining / (TURN_SECONDS * 1000)) : null;
+  // Local play pauses the clock (and its real deadline) while you pick a colour or confirm a
+  // bluff. Online the server clock is authoritative, so that choice stays a timed decision and
+  // the clock stays visible.
+  const choiceOpen = Boolean(colorFor) || Boolean(bluff);
+  const clockPaused = choiceOpen && Boolean(onTurnHold);
+  const actorAway = !myTurn && Boolean(view.actorId && seats[view.actorId]?.connected === false);
+  const waitingForServer = remaining === 0 && connection === "live";
+  /** Seconds until a disconnected opponent is removed from this match. */
+  const seatForfeitIn = (id: string) => {
+    const m = seats[id];
+    if (!m || m.connected !== false || m.lastSeenAt == null) return null;
+    return Math.max(0, Math.ceil((m.lastSeenAt + DISCONNECT_GRACE_SECONDS * 1000 - now) / 1000));
+  };
+
+  useEffect(() => {
+    if (choiceOpen) onTurnHold?.();
+  }, [choiceOpen, onTurnHold]);
+
+  // Whose turn it will be after this one: the seat after the actor in the play direction.
+  const nextUpId = useMemo(() => {
+    if (!view.actorId || !live) return null;
+    const n = view.players.length;
+    const at = view.players.findIndex((p) => p.id === view.actorId);
+    if (at < 0 || n < 2) return null;
+    for (let step = 1; step <= n; step++) {
+      const idx = ((at + view.direction * step) % n + n) % n;
+      if (view.players[idx].status === "active") return view.players[idx].id;
+    }
+    return null;
+  }, [view, live]);
+  const youAreNext = Boolean(meId && nextUpId === meId && !myTurn && live && view.phase === "AWAITING_ACTION" && !view.drawFour);
+
+  // Your own clock, in the tab, so a game left in the background still calls you back.
+  const baseTitle = useRef("");
+  useEffect(() => {
+    baseTitle.current = document.title;
+  }, []);
+  useEffect(() => {
+    if (!live) return;
+    if (myTurn && secs !== null) document.title = `${secs}s \u00b7 Your turn \u2014 UNO`;
+    else if (youAreNext) document.title = "You're next \u2014 UNO";
+    return () => {
+      document.title = baseTitle.current;
+    };
+  }, [live, myTurn, secs, youAreNext]);
+
+  // A last-five-seconds warning that is spoken, not just red: the live region changes only at
+  // 5, 3 and 1, so a screen reader gets a handful of clear announcements rather than a second-by-
+  // second count.
+  const warning =
+    !myTurn || !live || secs === null || secs > 5
+      ? null
+      : secs === 0
+        ? "Time is up. Waiting for the table\u2026"
+        : secs === 5 || secs === 3 || secs === 1
+          ? `${secs} second${secs === 1 ? "" : "s"} left to play your turn.`
+          : null;
 
   const counts = useMemo(() => {
     const c: Record<CardColor, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
@@ -315,20 +418,24 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
   const catchable = view.unoWindow && !view.unoWindow.declared && view.unoWindow.playerId !== meId && meId && mePlayer?.status === "active" ? view.unoWindow.playerId : null;
   const drawn = me?.drawnCardId ? me.hand.find((c) => c.id === me.drawnCardId) : null;
   const canDraw = myTurn && view.phase === "AWAITING_ACTION" && !busy;
-  const live = view.phase !== "ROUND_FINISHED" && view.phase !== "MATCH_FINISHED" && view.phase !== "ABANDONED";
   const actorName = view.actorId ? (view.actorId === meId ? "You" : nameOf(view.actorId)) : null;
-  const status = !live
-    ? view.phase === "ROUND_FINISHED"
-      ? "Round over"
-      : "Match over"
-    : myTurn
-      ? view.phase === "AWAITING_DRAWN_CARD_DECISION"
+  const myStatus = colorFor
+    ? "Choose a colour"
+    : bluff
+      ? "Confirm the wild card"
+      : view.phase === "AWAITING_DRAWN_CARD_DECISION"
         ? "Play the card you drew, or keep it"
         : view.phase === "AWAITING_DRAW_FOUR_RESPONSE"
           ? "Accept or challenge"
           : view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR"
             ? "Choose a colour"
-            : "Your turn"
+            : "Your turn";
+  const status = !live
+    ? view.phase === "ROUND_FINISHED"
+      ? "Round over"
+      : "Match over"
+    : myTurn
+      ? myStatus
       : view.phase === "AWAITING_DRAW_FOUR_RESPONSE"
         ? `${actorName} is deciding on the Wild Draw Four`
         : view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR"
@@ -347,10 +454,25 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           <Button variant="ghost" size="sm" className="shrink-0" onClick={() => (settings.confirmLeave && live ? setConfirmLeave(true) : onLeave())}>
             <ArrowLeft size={16} /> Leave
           </Button>
-          <p className="min-w-0 truncate text-center text-[13px] font-medium md:text-[14px]" aria-hidden>
-            <span className="hidden text-muted sm:inline">Round {view.round} · </span>
-            {status}
-          </p>
+          <div className="flex min-w-0 items-center justify-center gap-2">
+            <p className="min-w-0 truncate text-center text-[13px] font-medium md:text-[14px]" aria-hidden>
+              <span className="hidden text-muted sm:inline">Round {view.round} · </span>
+              {status}
+            </p>
+            {youAreNext ? (
+              <span className="shrink-0 rounded-full bg-[#F5D523] px-2 py-1 text-[11px] font-bold text-black md:text-[12px]">You&apos;re next</span>
+            ) : null}
+            {live && remaining !== null && !clockPaused ? (
+              actorAway ? (
+                <span className="shrink-0 rounded-full bg-[#3a1418] px-2 py-1 text-[11px] font-semibold text-white md:text-[12px]" title="This player is not connected">
+                  Away
+                </span>
+              ) : (
+                <TurnClock remaining={remaining} myTurn={myTurn} name={actorName} waiting={waitingForServer} />
+              )
+            ) : null}
+            {clockPaused ? <span className="shrink-0 rounded-full bg-raised px-2 py-1 text-[11px] font-semibold text-white md:text-[12px]">Choosing…</span> : null}
+          </div>
           <div className="flex shrink-0 items-center">
             {ownerTools ? (
               <button type="button" onClick={() => setOwnerOpen(true)} aria-label="For fun: choose your cards" className="grid size-9 place-items-center rounded-full text-[#c6f24e] hover:bg-raised md:size-10">
@@ -369,7 +491,17 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
         {/* Phone: opponents in one scrollable strip */}
         <div className="no-scrollbar safe-x flex shrink-0 gap-2 overflow-x-auto pb-1.5 pt-0.5 md:hidden [@media(max-height:560px)]:pb-1 [@media(max-height:560px)]:pt-0" aria-label="Opponents">
           {opponents.map((p) => (
-            <Seat key={p.id} player={p} meta={seats[p.id] ?? { avatar: "red-oval", isBot: false, connected: null }} active={view.currentPlayerId === p.id && live} isDealer={false} compact bursts={bursts[p.id] ?? []} progress={view.currentPlayerId === p.id ? progress : null} />
+            <Seat
+              key={p.id}
+              player={p}
+              meta={seats[p.id] ?? { avatar: "red-oval", isBot: false, connected: null }}
+              active={view.currentPlayerId === p.id && live}
+              isDealer={false}
+              compact
+              bursts={bursts[p.id] ?? []}
+              progress={view.currentPlayerId === p.id ? progress : null}
+              forfeitIn={seatForfeitIn(p.id)}
+            />
           ))}
         </div>
 
@@ -406,6 +538,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
                   compact={opponents.length > 5}
                   bursts={bursts[p.id] ?? []}
                   progress={view.currentPlayerId === p.id ? progress : null}
+                  forfeitIn={seatForfeitIn(p.id)}
                 />
               </div>
             ))}
@@ -480,14 +613,6 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
                   >
                     <Avatar avatar={seats[view.actorId ?? view.currentPlayerId]?.avatar ?? "red-oval"} name={nameOf(view.actorId ?? view.currentPlayerId)} size={26} />
                     <span className="truncate">{status}</span>
-                    {remaining !== null ? (
-                      <span
-                        aria-label={`${Math.ceil(remaining / 1000)} seconds left`}
-                        className={`num ml-auto min-w-9 shrink-0 rounded-full px-1.5 py-0.5 text-center text-[12px] font-bold tabular-nums ${remaining < 5_000 ? "bg-[#D6222D] text-white" : myTurn ? "bg-black/10 text-black" : "bg-white/15 text-white"}`}
-                      >
-                        {Math.ceil(remaining / 1000)}s
-                      </span>
-                    ) : null}
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -521,8 +646,14 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           </div>
           {connection !== "live" ? (
             <div role="status" aria-live="off" className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-[#3a1418] px-4 py-1.5 text-[13px]">
-              {connection === "reconnecting" ? "Reconnecting… " : "Offline. "}
-              {forfeitIn === null ? "your seat is at risk" : forfeitIn > 0 ? `you forfeit the match in ${forfeitIn}s` : "forfeiting this match now…"}
+              {connection === "reconnecting" ? "Reconnecting…" : "Offline."}
+              {forfeitIn === null
+                ? " Your seat is safe until the server hears from you."
+                : forfeitIn > 20
+                  ? ` Your seat is at risk if this lasts much longer.`
+                  : forfeitIn > 0
+                    ? ` You forfeit the match in ${forfeitIn}s.`
+                    : " Forfeiting this match now…"}
             </div>
           ) : null}
         </section>
@@ -612,7 +743,6 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
               <Avatar avatar={seats[mePlayer.id]?.avatar ?? "red-oval"} name={mePlayer.name} size={24} />
               <span className="font-medium">{mePlayer.name}</span>
               <span className="num text-muted">{mePlayer.score} points</span>
-              {myTurn && remaining !== null && mode === "online" && live ? <span className={`num ${remaining < 8000 ? "text-negative" : "text-muted"}`}>· {Math.ceil(remaining / 1000)}s</span> : null}
               {view.dealerId === mePlayer.id ? <span className="rounded-full bg-raised px-1.5 text-[11px] text-muted">Dealer</span> : null}
             </div>
           ) : null}
@@ -634,6 +764,8 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
 
         <div aria-live="polite" className="sr-only">
           {myTurn && live ? "Your turn. " : ""}
+          {youAreNext ? "You are next. " : ""}
+          {warning ?? ""}
           {announce}
         </div>
       </div>
@@ -653,7 +785,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           </Button>
         </div>
       </Dialog>
-      <RoundDialog view={view} seats={seats} meId={meId} deadline={deadline} busy={busy} onNext={mePlayer && mePlayer.status === "active" ? () => onAction({ type: "START_NEXT_ROUND" }) : null} />
+      <RoundDialog view={view} seats={seats} meId={meId} deadline={breakDeadline ?? deadline} busy={busy} onNext={mePlayer && mePlayer.status === "active" ? () => onAction({ type: "START_NEXT_ROUND" }) : null} />
       <MatchDialog view={view} seats={seats} meId={meId} onPlayAgain={onPlayAgain} playAgainLabel={playAgainLabel} onLeave={onLeave} />
       <Dialog open={scores} onOpenChange={setScores} title={`Scores · first to ${view.targetScore}`}>
         <ScoreTable view={view} seats={seats} rows={view.players.slice().sort((a, b) => b.score - a.score)} />

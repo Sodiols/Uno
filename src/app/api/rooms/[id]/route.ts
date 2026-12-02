@@ -19,13 +19,17 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[id]">) {
     const body = await parseBody(req, roomOpSchema);
     if (!body.ok) return body.res;
     const op = body.data;
-    if (op.op !== "heartbeat") {
+    if (op.op !== "heartbeat" && op.op !== "prune") {
       const limited = await rateLimited(db, `room-op:${userId}`, 60, 60);
       if (limited) return limited;
     }
     switch (op.op) {
       case "heartbeat":
         await db.rpc("room_heartbeat", { p_user: userId, p_room: id });
+        return json({ ok: true });
+      case "prune":
+        // Drops lobby members whose tab was closed and hands the room to someone still here.
+        await db.rpc("prune_lobby", { p_room: id });
         return json({ ok: true });
       case "leave":
         await db.rpc("leave_room", { p_user: userId, p_room: id });

@@ -9,7 +9,8 @@ import { ownerSwap, type OwnerFace, type OwnerGiveMode } from "@/lib/game/owner"
 import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/projections";
 import { parseState } from "@/lib/game/serialization";
 import { secureRng } from "@/lib/game/shuffle";
-import type { GameAction, GameEvent, GameState } from "@/lib/game/types";
+import { ROUND_BREAK_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
+import type { Actor, GameAction, GameEvent, GameState } from "@/lib/game/types";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 export const LOCAL_KEY = "uno.local.v1";
@@ -29,6 +30,22 @@ export interface LocalSave {
   state: GameState;
   memory: Record<string, BotMemory>;
   recorded: boolean;
+  /** Epoch ms at which your current decision expires; null on bot turns and between rounds. */
+  turnDeadline?: number | null;
+  /** Epoch ms at which the round break ends and the next round is dealt. */
+  roundDeadline?: number | null;
+}
+
+/** Local games are timed only while the decision is yours. */
+function humanDeadline(s: GameState, now = Date.now()): number | null {
+  if (s.phase === "MATCH_FINISHED" || s.phase === "ROUND_FINISHED") return null;
+  const idx = actorIndex(s);
+  return idx !== null && s.players[idx].id === YOU ? now + TURN_SECONDS * 1000 : null;
+}
+
+/** The break between rounds runs on the same real clock as an online table. */
+function humanBreak(s: GameState, now = Date.now()): number | null {
+  return s.phase === "ROUND_FINISHED" ? now + ROUND_BREAK_SECONDS * 1000 : null;
 }
 
 export function newLocalGame(config: LocalConfig): LocalSave {
@@ -37,7 +54,17 @@ export function newLocalGame(config: LocalConfig): LocalSave {
   const pool = AVATARS.filter((a) => a !== config.avatar);
   const seats: Record<string, SeatMeta> = { [YOU]: { avatar: config.avatar, isBot: false, connected: null } };
   bots.forEach((b, i) => (seats[b.id] = { avatar: pool[(i * 5 + 2) % pool.length], isBot: true, botLevel: config.level, connected: null }));
-  return { v: 1, matchId: crypto.randomUUID(), config, seats, state, memory: Object.fromEntries(bots.map((b) => [b.id, emptyMemory()])), recorded: false };
+  return {
+    v: 1,
+    matchId: crypto.randomUUID(),
+    config,
+    seats,
+    state,
+    memory: Object.fromEntries(bots.map((b) => [b.id, emptyMemory()])),
+    recorded: false,
+    turnDeadline: humanDeadline(state),
+    roundDeadline: humanBreak(state),
+  };
 }
 
 export function loadLocal(): LocalSave | null {
@@ -45,7 +72,14 @@ export function loadLocal(): LocalSave | null {
     const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "null");
     if (!raw || raw.v !== 1) return null;
     const state = parseState(raw.state);
-    return state ? { ...raw, state } : null;
+    if (!state) return null;
+    // A save from before timers, or one that was closed mid-turn, starts its clock again on open.
+    return {
+      ...raw,
+      state,
+      turnDeadline: typeof raw.turnDeadline === "number" ? raw.turnDeadline : humanDeadline(state),
+      roundDeadline: typeof raw.roundDeadline === "number" ? raw.roundDeadline : humanBreak(state),
+    };
   } catch {
     return null;
   }
@@ -101,17 +135,23 @@ export function useLocalGame() {
   const [feed, setFeed] = useState<{ version: number; events: GameEvent[] } | null>(null);
   const saveRef = useRef<LocalSave | null>(save);
 
-  const commit = useCallback((actorId: string, action: GameAction) => {
+  const commit = useCallback((actor: Actor, action: GameAction) => {
     const cur = saveRef.current;
     if (!cur) return false;
-    const res = applyAction(cur.state, { kind: "player", id: actorId }, action, secureRng);
+    const res = applyAction(cur.state, actor, action, secureRng);
     if (!res.ok) {
-      if (actorId === YOU) toast(res.message, "error");
+      if (actor.kind === "player" && actor.id === YOU) toast(res.message, "error");
       return false;
     }
     const memory = { ...cur.memory };
     for (const id of Object.keys(memory)) memory[id] = observe(memory[id], projectEvents(res.events, id), cur.state.activeColor);
-    const next: LocalSave = { ...cur, state: res.state, memory };
+    const next: LocalSave = {
+      ...cur,
+      state: res.state,
+      memory,
+      turnDeadline: humanDeadline(res.state),
+      roundDeadline: humanBreak(res.state),
+    };
     if (res.state.phase === "MATCH_FINISHED" && !cur.recorded) {
       next.recorded = true;
       void recordOffline(next);
@@ -143,11 +183,35 @@ export function useLocalGame() {
     }
     if (!pick) return;
     const chosen = pick;
-    const t = setTimeout(() => commit(chosen.id, chosen.action), botDelay(save.config.level, secureRng));
+    const t = setTimeout(() => commit({ kind: "player", id: chosen.id }, chosen.action), botDelay(save.config.level, secureRng));
     return () => clearTimeout(t);
   }, [save, commit]);
 
-  const act = useCallback((a: GameAction) => commit(YOU, a), [commit]);
+  // Your decision has a real deadline: when it lapses the shared engine resolves the turn
+  // exactly as the server does for an online seat (draw, pass, fallback colour).
+  useEffect(() => {
+    if (!save?.turnDeadline) return;
+    const t = setTimeout(() => commit({ kind: "system" }, { type: "HANDLE_TURN_TIMEOUT" }), Math.max(0, save.turnDeadline - Date.now()));
+    return () => clearTimeout(t);
+  }, [save, commit]);
+
+  // The round break is timed too: after the countdown the next round deals itself.
+  useEffect(() => {
+    if (!save?.roundDeadline) return;
+    const t = setTimeout(() => commit({ kind: "system" }, { type: "START_NEXT_ROUND" }), Math.max(0, save.roundDeadline - Date.now()));
+    return () => clearTimeout(t);
+  }, [save, commit]);
+
+  const act = useCallback((a: GameAction) => commit({ kind: "player", id: YOU }, a), [commit]);
+  /** A choice dialog is open: give the clock a full turn again so reading the dialog costs nothing. */
+  const hold = useCallback(() => {
+    const cur = saveRef.current;
+    if (!cur?.turnDeadline) return;
+    const next = { ...cur, turnDeadline: Date.now() + TURN_SECONDS * 1000 };
+    saveRef.current = next;
+    saveLocal(next);
+    setSave(next);
+  }, []);
   /** Owner-only: hold any card. Offline games live in this browser, so nothing else can check it. */
   const ownerGive = useCallback((face: OwnerFace, mode: OwnerGiveMode, cardId?: string) => {
     const cur = saveRef.current;
@@ -187,8 +251,11 @@ export function useLocalGame() {
     save,
     view: save ? projectPublic(save.state) : null,
     me: save ? projectPrivate(save.state, YOU) : null,
+    deadline: save?.turnDeadline ?? null,
+    breakDeadline: save?.roundDeadline ?? null,
     feed,
     act,
+    hold,
     ownerGive,
     restart,
     abandon,

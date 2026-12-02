@@ -19,7 +19,7 @@ const COPY: Record<Exclude<Kind, "custom">, { title: string; text: string; actio
   },
   connection: {
     title: "Can't reach the server",
-    text: "Check your connection. Your seat is kept while you reconnect.",
+    text: "Check your connection and reload. A match holds your seat for 45 seconds while you reconnect.",
     action: { href: "/", label: "Home" },
   },
 };
