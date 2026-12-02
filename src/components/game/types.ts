@@ -1,4 +1,5 @@
 import type { PrivateView, PublicView } from "@/lib/game/projections";
+import type { OwnerFace } from "@/lib/game/owner";
 import type { GameAction, GameEvent } from "@/lib/game/types";
 
 /** Display facts about a seat that the engine does not know. */
@@ -28,4 +29,6 @@ export interface BoardProps {
   onLeave: () => void;
   onPlayAgain?: () => void;
   playAgainLabel?: string;
+  /** Owner-only card editor, offered in offline games. */
+  onOwnerGive?: (face: OwnerFace, replace: boolean) => void;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Sparkles, Trophy, Volume2, VolumeX } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion, useMotionValue, useSpring, useTransform, useVelocity } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -13,10 +13,12 @@ import type { Card, CardColor, GameEvent } from "@/lib/game/types";
 import { playSound } from "@/lib/sound";
 import { toast } from "@/components/ui/Toast";
 import { useSettings } from "@/stores/settings";
+import { useOwnerMode } from "@/hooks/useOwnerMode";
 import { CardBack, CardFace } from "./CardFace";
 import { DirectionDial } from "./DirectionDial";
 import { ChallengeDialog, ColorPicker, MatchDialog, RevealDialog, RoundDialog, ScoreTable } from "./Dialogs";
 import { Hand, sortHand } from "./Hand";
+import { OwnerCards } from "./OwnerCards";
 import { Seat, type Burst } from "./Seat";
 import type { BoardProps } from "./types";
 
@@ -71,8 +73,11 @@ function describe(e: GameEvent, name: (id: string) => string, meId: string | nul
   }
 }
 
-export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, feed, connection, onLeave, onPlayAgain, playAgainLabel }: BoardProps) {
+export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, feed, connection, onLeave, onPlayAgain, playAgainLabel, onOwnerGive }: BoardProps) {
   const settings = useSettings();
+  // For-fun tools belong to the owner's own offline games; online matches stay server-judged.
+  const owner = useOwnerMode();
+  const ownerTools = owner && mode === "local" && Boolean(onOwnerGive);
   const meId = me?.playerId ?? null;
   const myTurn = view.actorId !== null && view.actorId === meId;
   const playable = useMemo(() => (me ? playableIds(view, me) : new Set<string>()), [view, me]);
@@ -85,6 +90,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
   const [bluff, setBluff] = useState<Card | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [scores, setScores] = useState(false);
+  const [ownerOpen, setOwnerOpen] = useState(false);
   const [revealSeen, setRevealSeen] = useState<number | null>(null);
   const [unoArmed, setUnoArmed] = useState(false);
   useEffect(() => {
@@ -344,6 +350,11 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
             {status}
           </p>
           <div className="flex shrink-0 items-center">
+            {ownerTools ? (
+              <button type="button" onClick={() => setOwnerOpen(true)} aria-label="For fun: choose your cards" className="grid size-9 place-items-center rounded-full text-[#c6f24e] hover:bg-raised md:size-10">
+                <Sparkles size={17} />
+              </button>
+            ) : null}
             <button type="button" onClick={() => settings.set({ muted: !settings.muted })} aria-label={settings.muted ? "Unmute sound" : "Mute sound"} className="grid size-9 place-items-center rounded-full text-[#bbb] hover:bg-raised hover:text-white md:size-10">
               {settings.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
@@ -641,6 +652,9 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, fee
           </p>
         ) : null}
       </Dialog>
+      {ownerTools ? (
+        <OwnerCards open={ownerOpen} onOpenChange={setOwnerOpen} top={view.topCard} activeColor={view.activeColor} handCount={me?.hand.length ?? 0} onGive={(face, replace) => onOwnerGive?.(face, replace)} />
+      ) : null}
       <Dialog open={confirmLeave} onOpenChange={setConfirmLeave} title={mode === "online" ? "Forfeit the match?" : "Leave this game?"} description={mode === "online" ? "Your seat is given up and the match counts as a loss. Other players carry on." : "Your game is saved on this device. You can resume it from Play vs bots."}>
         <div className="flex gap-2.5">
           <Button className="flex-1" onClick={() => setConfirmLeave(false)}>

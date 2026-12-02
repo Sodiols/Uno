@@ -5,6 +5,7 @@ import type { SeatMeta } from "@/components/game/types";
 import { AVATARS } from "@/components/ui/Avatar";
 import { BOT_NAMES, botAction, botDelay, emptyMemory, observe, type BotLevel, type BotMemory } from "@/lib/game/bots";
 import { actorIndex, applyAction, createMatch } from "@/lib/game/engine";
+import { ownerSwap, type OwnerFace } from "@/lib/game/owner";
 import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/projections";
 import { parseState } from "@/lib/game/serialization";
 import { secureRng } from "@/lib/game/shuffle";
@@ -147,6 +148,20 @@ export function useLocalGame() {
   }, [save, commit]);
 
   const act = useCallback((a: GameAction) => commit(YOU, a), [commit]);
+  /** Owner-only: hold any card. Offline games live in this browser, so nothing else can check it. */
+  const ownerGive = useCallback((face: OwnerFace, replace: boolean) => {
+    const cur = saveRef.current;
+    if (!cur) return;
+    const next = ownerSwap(cur.state, YOU, face, replace);
+    if (!next) {
+      toast(replace ? "That card is already all you hold." : "That card is already in your hand.");
+      return;
+    }
+    const saved: LocalSave = { ...cur, state: next };
+    saveRef.current = saved;
+    saveLocal(saved);
+    setSave(saved);
+  }, []);
   const restart = useCallback((config?: LocalConfig) => {
     const cur = saveRef.current;
     const next = newLocalGame(config ?? cur!.config);
@@ -168,6 +183,7 @@ export function useLocalGame() {
     me: save ? projectPrivate(save.state, YOU) : null,
     feed,
     act,
+    ownerGive,
     restart,
     abandon,
   };

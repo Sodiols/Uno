@@ -7,7 +7,7 @@ import { useLocalGame } from "@/features/single-player/useLocalGame";
 
 export function LocalGameScreen() {
   const router = useRouter();
-  const { loaded, save, view, me, feed, act, restart } = useLocalGame();
+  const { loaded, save, view, me, feed, act, ownerGive, restart } = useLocalGame();
   useEffect(() => {
     if (loaded && !save) router.replace("/play/bots");
   }, [loaded, save, router]);
@@ -19,6 +19,7 @@ export function LocalGameScreen() {
       me={me}
       seats={save.seats}
       onAction={act}
+      onOwnerGive={ownerGive}
       busy={false}
       deadline={null}
       feed={feed}
