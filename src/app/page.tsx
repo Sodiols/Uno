@@ -5,6 +5,7 @@ import { JoinCodeForm } from "@/components/lobby/JoinCodeForm";
 import { Footer } from "@/components/layout/Footer";
 import { HeroTable } from "@/components/layout/HeroTable";
 import { JsonLd } from "@/components/layout/JsonLd";
+import { PlayersLive } from "@/components/layout/PlayersLive";
 import { Testimonials } from "@/components/layout/Testimonials";
 import { site } from "@/config/site";
 
@@ -50,6 +51,7 @@ export default function Home() {
           <HeroTable />
         </div>
       </main>
+      <PlayersLive />
       <Testimonials />
       <Footer />
       <JsonLd
