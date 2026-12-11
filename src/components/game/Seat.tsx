@@ -32,9 +32,10 @@ export function Seat({
   /** Seconds until this disconnected seat is removed from the match. */
   forfeitIn?: number | null;
 }) {
-  const out = player.status === "forfeited";
+  const out = player.status !== "active";
   const backs = Math.min(player.cardCount, compact ? 0 : 6);
-  const status = out ? "Left the match" : meta.connected === false ? "Reconnecting" : null;
+  const status =
+    player.status === "eliminated" ? "Knocked out by the mercy rule" : out ? "Left the match" : meta.connected === false ? "Reconnecting" : null;
   return (
     <motion.div
       animate={{ scale: active ? 1.08 : 1 }}
@@ -69,6 +70,9 @@ export function Seat({
         <span className={`num whitespace-nowrap text-[12px] ${active ? "text-black/65" : "text-muted"}`}>
           {player.cardCount} {player.cardCount === 1 ? "card" : "cards"} · {player.score}
         </span>
+        {player.status === "eliminated" ? (
+          <span className={`whitespace-nowrap text-[11px] font-semibold ${active ? "text-black/65" : "text-[#ff9a9a]"}`}>Out · 25 cards</span>
+        ) : null}
         {meta.connected === false && forfeitIn != null ? (
           <span className={`num whitespace-nowrap text-[11px] font-semibold ${active ? "text-[#9c1618]" : "text-[#ff9a9a]"}`}>
             {forfeitIn > 0 ? `${forfeitIn}s to forfeit` : "Forfeiting…"}

@@ -19,7 +19,7 @@ export const decideNormal: BotDecide = (input) => {
     }
     case "AWAITING_DRAWN_CARD_DECISION": {
       const drawn = me.hand.find((c) => c.id === me.drawnCardId)!;
-      if (drawn.color === null && me.hand.length > 4) return { type: "PASS_DRAWN_CARD" };
+      if (view.mode !== "no-mercy" && drawn.color === null && me.hand.length > 4) return { type: "PASS_DRAWN_CARD" };
       return play(drawn, input, color);
     }
     case "AWAITING_ACTION": {

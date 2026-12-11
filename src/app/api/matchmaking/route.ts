@@ -16,6 +16,7 @@ export async function POST(req: Request) {
       p_name: profile.display_name,
       p_avatar: profile.avatar,
       p_code: roomCode(),
+      p_mode: body.data.mode,
     });
     if (res.status === "matched") {
       // Any matched player may start a matchmade room; create_game makes it happen exactly once.

@@ -187,6 +187,22 @@ export function useOnlineGame(gameId: string, userId: string | null) {
     async (action: GameAction) => {
       if (busy || !snap) return;
       setBusy(true);
+      // Optimistic: the played card leaves the hand now. A rejected action refreshes it back.
+      if (action.type === "PLAY_CARD" || action.type === "PLAY_STACK") {
+        const cardId = action.cardId;
+        setSnap((prev) => {
+          if (!prev?.me || !prev.me.hand.some((c) => c.id === cardId)) return prev;
+          const myId = prev.me.playerId;
+          return {
+            ...prev,
+            me: { ...prev.me, hand: prev.me.hand.filter((c) => c.id !== cardId), drawnCardId: null },
+            view: {
+              ...prev.view,
+              players: prev.view.players.map((p) => (p.id === myId ? { ...p, cardCount: Math.max(0, p.cardCount - 1) } : p)),
+            },
+          };
+        });
+      }
       try {
         await api(`/api/games/${gameId}/actions`, { body: { actionId: crypto.randomUUID(), expectedVersion: version.current, action } });
         await refresh();

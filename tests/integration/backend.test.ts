@@ -216,6 +216,47 @@ describe("timeouts, bots and reconnection", () => {
     expect((await t.db.rpc<{ room_id?: string }>("create_room", { p_user: g.a, p_code: "FRFGT2", p_capacity: 2, p_allow_spectators: false, p_name: "A", p_avatar: "red-oval", p_bots: [] })).room_id).toBeTruthy();
   });
 
+  it("starts a No Mercy room with its own deck and scoring", async () => {
+    const g = await startedGame(t, { bots: ["easy"], mode: "no-mercy" });
+    const s = await state(g.gameId);
+    expect(s.mode).toBe("no-mercy");
+    expect(s.targetScore).toBe(1000);
+    const cards = s.drawPile.length + s.discardPile.length + s.setAside.length + s.players.reduce((n, p) => n + p.hand.length, 0);
+    expect(cards).toBe(168);
+    for (const p of s.players) expect(p.hand).toHaveLength(7);
+    expect(s.discardPile[0].value).toMatch(/^\d$/);
+
+    // A live online turn commits through the same table and constraint checks.
+    for (let step = 0; step < 20; step++) {
+      const cur = await state(g.gameId);
+      if (cur.phase === "MATCH_FINISHED") break;
+      const actor = actorIndex(cur);
+      if (actor !== null && [g.a, g.b].includes(cur.players[actor].id)) {
+        const action = botAction(cur, cur.players[actor].id, "normal", emptyMemory(), Math.random)!;
+        const res = await submitAction(t.db, g.gameId, cur.players[actor].id, { actionId: uuid(), expectedVersion: cur.version, action });
+        expect(res.ok).toBe(true);
+      } else {
+        await setDue(g.gameId);
+        await processDue(t.db, g.gameId);
+      }
+    }
+    expect((await state(g.gameId)).version).toBeGreaterThan(1);
+  });
+
+  it("Quick Play pairs players only within the same rules", async () => {
+    await t.pg.query("delete from public.matchmaking_queue");
+    const [a, b, c] = [await t.createUser(), await t.createUser(), await t.createUser()];
+    const mm = (u: string, code: string, mode: string) =>
+      t.db.rpc<{ status: string; room_id?: string }>("matchmake", { p_user: u, p_count: 2, p_name: "P", p_avatar: "red-oval", p_code: code, p_mode: mode });
+    expect((await mm(a, "NMMMAA", "no-mercy")).status).toBe("searching");
+    expect((await mm(b, "NMMMAB", "classic")).status).toBe("searching");
+    const paired = await mm(c, "NMMMAC", "no-mercy");
+    expect(paired.status).toBe("matched");
+    const room = await t.db.rpc<{ room: { mode: string } }>("load_room", { p_room: paired.room_id });
+    expect(room.room.mode).toBe("no-mercy");
+    await t.pg.query("delete from public.matchmaking_queue");
+  });
+
   it("stored private views match the authoritative hands (refresh recovery)", async () => {
     const g = await startedGame(t);
     const s = await state(g.gameId);

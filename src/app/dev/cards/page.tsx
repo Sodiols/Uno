@@ -23,7 +23,7 @@ export default function CardsSheet() {
           </li>
         ))}
         <li className="flex flex-col items-center gap-2 rounded-[14px] bg-surface p-3 text-center">
-          <CardBack width={84} />
+          <CardBack width={84} lazy />
           <span className="text-[13px] font-medium">Card back</span>
           <code className="text-[11px] text-muted">back</code>
           <span className="text-[11px] text-[#ffb4b4]">derived, not in source</span>

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { COLOR_LABEL, DISCONNECT_GRACE_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
 import { assetKey, cardName, createDeck } from "@/lib/game/deck";
-import { playableIds } from "@/lib/game/projections";
+import { playableIds, stackableIds } from "@/lib/game/projections";
 import { isDrawFourLegal } from "@/lib/game/rules";
 import type { Card, CardColor, GameEvent } from "@/lib/game/types";
 import { playSound } from "@/lib/sound";
@@ -18,6 +18,7 @@ import { CardBack, CardFace } from "./CardFace";
 import { DirectionDial } from "./DirectionDial";
 import { ChallengeDialog, ColorPicker, MatchDialog, RevealDialog, RoundDialog, ScoreTable } from "./Dialogs";
 import { Hand, sortHand } from "./Hand";
+import { DrawStackDialog, SwapTargetDialog } from "./NoMercyDialogs";
 import { OwnerCards } from "./OwnerCards";
 import { Seat, type Burst } from "./Seat";
 import type { BoardProps } from "./types";
@@ -93,6 +94,20 @@ function describe(e: GameEvent, name: (id: string) => string, meId: string | nul
       return `${who(e.byId)} caught ${e.playerId === meId ? "you" : name(e.playerId)} without UNO: 2 cards.`;
     case "DRAW_FOUR_CHALLENGED":
       return `${who(e.challengerId)} challenged ${name(e.offenderId)}: ${e.success ? "it was a bluff" : "it was legal"}.`;
+    case "DRAW_STACK_PLAYED":
+      return `${who(e.playerId)} stacked ${cardName(e.card)}: +${e.amount}.`;
+    case "DRAW_STACK_TAKEN":
+      return `${who(e.playerId)} took ${e.amount} cards.`;
+    case "HANDS_SWAPPED":
+      return `${who(e.playerId)} swapped hands with ${name(e.withId)}.`;
+    case "HANDS_PASSED":
+      return "Everyone passed their hand on.";
+    case "DISCARDS_MADE":
+      return `${who(e.playerId)} discarded ${e.count} more ${e.count === 1 ? "card" : "cards"}.`;
+    case "PLAYER_ELIMINATED":
+      return `${name(e.playerId)} is out: 25 cards in hand.`;
+    case "ROULETTE_SPUN":
+      return `${who(e.playerId)} chose ${COLOR_LABEL[e.color]} and drew ${e.count}.`;
     case "DIRECTION_CHANGED":
       return `Play now goes ${e.direction === 1 ? "clockwise" : "counter-clockwise"}.`;
     case "TURN_TIMED_OUT":
@@ -125,6 +140,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
 
   const [selected, setSelected] = useState<string | null>(null);
   const [colorFor, setColorFor] = useState<Card | null>(null);
+  const [stackFor, setStackFor] = useState<Card | null>(null);
   const [bluff, setBluff] = useState<Card | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [scores, setScores] = useState(false);
@@ -134,10 +150,10 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 300));
     const id = idle(() => {
-      for (const c of createDeck()) if (c.id.endsWith("-1")) new Image().src = `/assets/cards/webp/${assetKey(c)}.webp`;
+      for (const c of createDeck(view.mode)) if (c.id.endsWith("-1")) new Image().src = `/assets/cards/webp/${assetKey(c)}.webp`;
     });
     return () => (window.cancelIdleCallback ?? window.clearTimeout)(id as number);
-  }, []);
+  }, [view.mode]);
 
   // Per-version UI state resets during render (React's "adjust state on prop change" pattern).
   const [drag, setDrag] = useState<{ kind: "hand" | "draw"; card: Card | null; w: number; over: boolean; parked: boolean; live: boolean } | null>(null);
@@ -152,6 +168,7 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
     setDrag(null);
     // A decision the table moved past (a timed-out turn, a catch) must not leave its dialog open.
     setColorFor(null);
+    setStackFor(null);
     setBluff(null);
     if (hand.length !== 2) setUnoArmed(false);
   }
@@ -172,6 +189,8 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
       else if (e.type === "UNO_DECLARED") add(e.playerId, "UNO!");
       else if (e.type === "UNO_CAUGHT") add(e.playerId, "Caught");
       else if (e.type === "TURN_SKIPPED") add(e.playerId, "Skipped");
+      else if (e.type === "PLAYER_ELIMINATED") add(e.playerId, "Out");
+      else if (e.type === "HANDS_SWAPPED") add(e.playerId, "Swapped");
     }
     return out;
   }, [feed]);
@@ -417,19 +436,30 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
   const canArmUno = myTurn && hand.length === 2 && (view.phase === "AWAITING_ACTION" || view.phase === "AWAITING_DRAWN_CARD_DECISION");
   const catchable = view.unoWindow && !view.unoWindow.declared && view.unoWindow.playerId !== meId && meId && mePlayer?.status === "active" ? view.unoWindow.playerId : null;
   const drawn = me?.drawnCardId ? me.hand.find((c) => c.id === me.drawnCardId) : null;
-  const canDraw = myTurn && view.phase === "AWAITING_ACTION" && !busy;
+  const stackable = me ? [...stackableIds(view, me)] : [];
+  const stackCards = me ? me.hand.filter((c) => stackable.includes(c.id)) : [];
+  // No Mercy: drawing is only allowed when no card matches.
+  const canDraw = myTurn && view.phase === "AWAITING_ACTION" && !busy && (view.mode !== "no-mercy" || playable.size === 0);
   const actorName = view.actorId ? (view.actorId === meId ? "You" : nameOf(view.actorId)) : null;
   const myStatus = colorFor
     ? "Choose a colour"
     : bluff
       ? "Confirm the wild card"
-      : view.phase === "AWAITING_DRAWN_CARD_DECISION"
-        ? "Play the card you drew, or keep it"
-        : view.phase === "AWAITING_DRAW_FOUR_RESPONSE"
-          ? "Accept or challenge"
-          : view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR"
-            ? "Choose a colour"
-            : "Your turn";
+      : view.phase === "AWAITING_DRAW_STACK"
+        ? `Stack a +${view.drawStack?.value ?? 4} or take ${view.drawStack?.amount ?? 4}`
+        : view.phase === "AWAITING_SWAP_TARGET"
+          ? "Pick a hand to swap with"
+          : view.phase === "AWAITING_ROULETTE_COLOR"
+            ? "Choose the roulette colour"
+            : view.phase === "AWAITING_DRAWN_CARD_DECISION"
+              ? view.mode === "no-mercy"
+                ? "Play the card you drew"
+                : "Play the card you drew, or keep it"
+              : view.phase === "AWAITING_DRAW_FOUR_RESPONSE"
+                ? "Accept or challenge"
+                : view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR"
+                  ? "Choose a colour"
+                  : "Your turn";
   const status = !live
     ? view.phase === "ROUND_FINISHED"
       ? "Round over"
@@ -438,9 +468,15 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
       ? myStatus
       : view.phase === "AWAITING_DRAW_FOUR_RESPONSE"
         ? `${actorName} is deciding on the Wild Draw Four`
-        : view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR"
-          ? `${actorName} is choosing a colour`
-          : `${actorName}'s turn`;
+        : view.phase === "AWAITING_DRAW_STACK"
+          ? `${actorName} faces a +${view.drawStack?.amount ?? 0}`
+          : view.phase === "AWAITING_SWAP_TARGET"
+            ? `${actorName} is picking a hand to swap`
+            : view.phase === "AWAITING_ROULETTE_COLOR"
+              ? `${actorName} is choosing the roulette colour`
+              : view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR"
+                ? `${actorName} is choosing a colour`
+                : `${actorName}'s turn`;
 
   const offender = view.drawFour ? nameOf(view.drawFour.offenderId) : "";
   const reveal = me?.challengeReveal && revealSeen !== view.version ? me.challengeReveal : null;
@@ -675,7 +711,11 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
                   transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   className="rounded-full bg-white/10 px-4 py-2 text-[13px] text-white"
                 >
-                  {playable.size > 0 ? "Your turn: drag a lit card to the pile, or double-tap it" : "No match: tap the deck to draw"}
+                  {playable.size > 0
+                    ? "Your turn: drag a lit card to the pile, or double-tap it"
+                    : view.mode === "no-mercy"
+                      ? "No match: tap the deck and draw until you can play"
+                      : "No match: tap the deck to draw"}
                 </motion.p>
               ) : null}
               {drawn && myTurn ? (
@@ -684,9 +724,11 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
                   <Button variant="primary" onClick={() => play(drawn)} disabled={busy}>
                     Play it
                   </Button>
-                  <Button onClick={() => onAction({ type: "PASS_DRAWN_CARD" })} disabled={busy}>
-                    Keep, end turn
-                  </Button>
+                  {view.mode === "no-mercy" ? null : (
+                    <Button onClick={() => onAction({ type: "PASS_DRAWN_CARD" })} disabled={busy}>
+                      Keep, end turn
+                    </Button>
+                  )}
                 </motion.div>
               ) : null}
               {canArmUno || unoWindowMine ? (
@@ -772,6 +814,37 @@ export function GameBoard({ mode, view, me, seats, onAction, busy, deadline, bre
 
       {/* Decisions */}
       <ColorPicker open={Boolean(colorFor)} counts={counts} onCancel={() => setColorFor(null)} onPick={(c) => { sendPlay(colorFor!, c); setColorFor(null); }} />
+      <ColorPicker
+        open={Boolean(stackFor)}
+        counts={counts}
+        onCancel={() => setStackFor(null)}
+        onPick={(c) => {
+          onAction({ type: "PLAY_STACK", cardId: stackFor!.id, chosenColor: c });
+          setStackFor(null);
+        }}
+      />
+      <DrawStackDialog
+        open={myTurn && view.phase === "AWAITING_DRAW_STACK" && !stackFor}
+        amount={view.drawStack?.amount ?? 0}
+        value={view.drawStack?.value ?? 0}
+        cards={stackCards}
+        busy={busy}
+        onStack={(card) => (card.color === null ? setStackFor(card) : onAction({ type: "PLAY_STACK", cardId: card.id }))}
+        onTake={() => onAction({ type: "ACCEPT_STACK" })}
+      />
+      <SwapTargetDialog
+        open={myTurn && view.phase === "AWAITING_SWAP_TARGET"}
+        view={view}
+        seats={seats}
+        meId={meId}
+        busy={busy}
+        onPick={(id) => onAction({ type: "CHOOSE_SWAP_TARGET", targetId: id })}
+      />
+      <ColorPicker
+        open={myTurn && view.phase === "AWAITING_ROULETTE_COLOR" && !colorFor}
+        counts={counts}
+        onPick={(c) => onAction({ type: "CHOOSE_ROULETTE_COLOR", color: c })}
+      />
       <ColorPicker open={myTurn && (view.phase === "CHOOSING_INITIAL_COLOR" || view.phase === "AWAITING_WILD_COLOR") && !colorFor} counts={counts} onPick={(c) => onAction({ type: "CHOOSE_COLOR", color: c })} />
       <ChallengeDialog open={myTurn && view.phase === "AWAITING_DRAW_FOUR_RESPONSE"} offender={offender} busy={busy} onAccept={() => onAction({ type: "ACCEPT_DRAW_FOUR" })} onChallenge={() => onAction({ type: "CHALLENGE_DRAW_FOUR" })} />
       <RevealDialog reveal={reveal} offender={reveal ? nameOf(reveal.offenderId) : ""} onClose={() => setRevealSeen(view.version)} />

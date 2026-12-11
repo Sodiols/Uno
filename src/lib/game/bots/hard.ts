@@ -34,8 +34,10 @@ export const decideHard: BotDecide = (input) => {
     case "AWAITING_DRAWN_CARD_DECISION": {
       const drawn = me.hand.find((c) => c.id === me.drawnCardId)!;
       const rest = me.hand.filter((c) => c.id !== drawn.id);
-      if (drawn.color === null && danger > 2 && me.hand.length > 3) return { type: "PASS_DRAWN_CARD" };
-      if (drawn.value === "wild-draw-four" && !drawFourLegal(input) && danger > 2) return { type: "PASS_DRAWN_CARD" };
+      if (view.mode !== "no-mercy") {
+        if (drawn.color === null && danger > 2 && me.hand.length > 3) return { type: "PASS_DRAWN_CARD" };
+        if (drawn.value === "wild-draw-four" && !drawFourLegal(input) && danger > 2) return { type: "PASS_DRAWN_CARD" };
+      }
       return play(drawn, input, bestColor(input, rest));
     }
     case "AWAITING_ACTION": {
@@ -62,8 +64,8 @@ export const decideHard: BotDecide = (input) => {
         return s;
       };
       const best = options.reduce((a, b) => (score(b) > score(a) ? b : a));
-      // Drawing can beat burning the only wild early.
-      if (score(best) < -30 && me.hand.length >= 4 && danger > 3) return { type: "DRAW_CARD" };
+      // Drawing can beat burning the only wild early (never in No Mercy: you must play).
+      if (view.mode !== "no-mercy" && score(best) < -30 && me.hand.length >= 4 && danger > 3) return { type: "DRAW_CARD" };
       return play(best, input, bestColor(input, me.hand.filter((c) => c.id !== best.id)));
     }
   }

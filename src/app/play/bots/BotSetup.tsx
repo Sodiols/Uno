@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/Field";
 import { useAuth } from "@/features/authentication/useAuth";
 import { loadLocal, newLocalGame, saveLocal, type LocalSave } from "@/features/single-player/useLocalGame";
 import type { BotLevel } from "@/lib/game/bots";
+import type { GameMode } from "@/lib/game/types";
 
 const LEVELS: { value: BotLevel; label: string; text: string }[] = [
   { value: "easy", label: "Easy", text: "Plays any legal card, often forgets to call UNO." },
@@ -21,6 +22,7 @@ export function BotSetup() {
   const { profile } = useAuth();
   const [opponents, setOpponents] = useState(3);
   const [level, setLevel] = useState<BotLevel>("normal");
+  const [mode, setMode] = useState<GameMode>("classic");
   const [saved] = useState<LocalSave | null>(() => loadLocal());
   const resume = saved && saved.state.phase !== "MATCH_FINISHED" ? saved : null;
   // Until the player edits them, name and avatar follow the profile, then the last local game.
@@ -31,7 +33,7 @@ export function BotSetup() {
 
   const valid = name.trim().length >= 1 && name.trim().length <= 24;
   const start = () => {
-    saveLocal(newLocalGame({ opponents, level, name: name.trim(), avatar }));
+    saveLocal(newLocalGame({ opponents, level, name: name.trim(), avatar, mode }));
     router.push("/game/local");
   };
 
@@ -42,7 +44,8 @@ export function BotSetup() {
           <div>
             <h2 className="text-[16px] font-semibold">Game in progress</h2>
             <p className="num text-[14px] text-muted">
-              Round {resume.state.round} against {resume.config.opponents} {resume.config.level} {resume.config.opponents === 1 ? "bot" : "bots"} · you have {resume.state.players[0].score} points
+              Round {resume.state.round} of {resume.config.mode === "no-mercy" ? "No Mercy" : "Classic"} against {resume.config.opponents} {resume.config.level}{" "}
+              {resume.config.opponents === 1 ? "bot" : "bots"} · you have {resume.state.players[0].score} points
             </p>
           </div>
           <Button variant="primary" onClick={() => router.push("/game/local")}>
@@ -58,6 +61,22 @@ export function BotSetup() {
             if (valid) start();
           }}
         >
+          <div>
+            <Segmented
+              label="Rules"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "classic", label: "Classic" },
+                { value: "no-mercy", label: "No Mercy" },
+              ]}
+            />
+            <p className="mt-2 text-[14px] text-muted">
+              {mode === "classic"
+                ? "The original 108-card rules: first to 500 points."
+                : "The 168-card deck: stacking, the 25-card mercy rule, hand swaps, hand passes, skip everyone, discard all, roulette and draw 6 or 10. First to 1000 points."}
+            </p>
+          </div>
           <Segmented label="Opponents" value={opponents} onChange={setOpponents} options={Array.from({ length: 9 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
           <div>
             <Segmented label="Difficulty" value={level} onChange={setLevel} options={LEVELS.map((l) => ({ value: l.value, label: l.label }))} />
@@ -71,7 +90,7 @@ export function BotSetup() {
             <Button type="submit" variant="primary" size="lg" disabled={!valid}>
               {resume ? "Start a new game" : "Start game"}
             </Button>
-            <span className="text-[13px] text-muted">First to 500 points wins the match.</span>
+            <span className="text-[13px] text-muted">First to {mode === "no-mercy" ? 1000 : 500} points wins the match.</span>
           </div>
         </form>
       </Panel>

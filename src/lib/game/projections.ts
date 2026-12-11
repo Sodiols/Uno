@@ -1,6 +1,6 @@
 import { actorIndex } from "./engine";
-import { canPlayOn } from "./rules";
-import type { Card, CardColor, Direction, GameEvent, GameState, Phase, RoundResult } from "./types";
+import { canPlayOn, drawValue } from "./rules";
+import type { Card, CardColor, Direction, GameEvent, GameMode, GameState, Phase, RoundResult } from "./types";
 
 export interface PublicPlayer {
   id: string;
@@ -9,13 +9,14 @@ export interface PublicPlayer {
   cardCount: number;
   score: number;
   roundsWon: number;
-  status: "active" | "forfeited";
+  status: "active" | "forfeited" | "eliminated";
   unoDeclared: boolean;
 }
 
 /** Everything any participant or spectator may see. Contains no hidden card. */
 export interface PublicView {
   version: number;
+  mode: GameMode;
   phase: Phase;
   round: number;
   targetScore: number;
@@ -32,6 +33,10 @@ export interface PublicView {
   dealerId: string;
   unoWindow: { playerId: string; declared: boolean } | null;
   drawFour: { offenderId: string; targetId: string } | null;
+  /** No Mercy: an open draw penalty the target may stack onto. */
+  drawStack: { targetId: string; amount: number; value: number } | null;
+  /** No Mercy: the player who played a 7 must pick a hand to swap with. */
+  swapTarget: { playerId: string } | null;
   roundResults: RoundResult[];
   winnerId: string | null;
 }
@@ -49,6 +54,7 @@ export function projectPublic(s: GameState): PublicView {
   const unoSeat = s.unoWindow?.declared ? s.unoWindow.player : s.unoPreDeclared;
   return {
     version: s.version,
+    mode: s.mode ?? "classic",
     phase: s.phase,
     round: s.round,
     targetScore: s.targetScore,
@@ -75,6 +81,10 @@ export function projectPublic(s: GameState): PublicView {
     drawFour: s.pendingDrawFour
       ? { offenderId: s.players[s.pendingDrawFour.offender].id, targetId: s.players[s.pendingDrawFour.target].id }
       : null,
+    drawStack: s.pendingDraw
+      ? { targetId: s.players[s.pendingDraw.target].id, amount: s.pendingDraw.amount, value: s.pendingDraw.value }
+      : null,
+    swapTarget: s.pendingSwap ? { playerId: s.players[s.pendingSwap.player].id } : null,
     roundResults: s.roundResults,
     winnerId: s.winnerId,
   };
@@ -111,4 +121,11 @@ export function playableIds(view: PublicView, me: PrivateView): Set<string> {
   if (view.phase === "AWAITING_DRAWN_CARD_DECISION") return new Set(me.drawnCardId ? [me.drawnCardId] : []);
   if (view.phase !== "AWAITING_ACTION") return new Set();
   return new Set(me.hand.filter((c) => canPlayOn(c, view.topCard, view.activeColor)).map((c) => c.id));
+}
+
+/** No Mercy: cards that can answer an open draw penalty. */
+export function stackableIds(view: PublicView, me: PrivateView): Set<string> {
+  const stack = view.drawStack;
+  if (!stack || stack.targetId !== me.playerId) return new Set();
+  return new Set(me.hand.filter((c) => (drawValue(c) ?? 0) >= stack.value).map((c) => c.id));
 }

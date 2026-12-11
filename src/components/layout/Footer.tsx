@@ -38,7 +38,7 @@ export function Footer() {
           <Link href="/" aria-label="We Play UNO home" className="inline-block rounded-md">
             <Wordmark size={20} />
           </Link>
-          <p className="mt-3 max-w-[30ch] text-[14px] text-muted">The original 108-card rules, online with friends or offline against bots.</p>
+          <p className="mt-3 max-w-[30ch] text-[14px] text-muted">Classic UNO and UNO Show &apos;em No Mercy, online with friends or offline against bots.</p>
         </div>
         {GROUPS.map((g) => (
           <nav key={g.title} aria-label={g.title}>

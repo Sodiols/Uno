@@ -7,7 +7,11 @@ export const metadata: Metadata = pageMetadata({ title: "Play UNO against bots",
 
 export default function BotsPage() {
   return (
-    <Page title="Play vs bots" lead="Same Classic rules as online. Difficulty changes how bots think, never the rules. Works offline, no account needed." width="max-w-[760px]">
+    <Page
+      title="Play vs bots"
+      lead="Classic UNO, or the full UNO Show 'em No Mercy deck. Difficulty changes how bots think, never the rules. Works offline, no account needed."
+      width="max-w-[760px]"
+    >
       <BotSetupClient />
     </Page>
   );

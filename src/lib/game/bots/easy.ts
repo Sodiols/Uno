@@ -17,11 +17,14 @@ export const decideEasy: BotDecide = (input) => {
       return rng() < 0.15 ? { type: "CHALLENGE_DRAW_FOUR" } : { type: "ACCEPT_DRAW_FOUR" };
     case "AWAITING_DRAWN_CARD_DECISION": {
       const drawn = me.hand.find((c) => c.id === me.drawnCardId);
+      // No Mercy forces the drawn card into play.
+      if (view.mode === "no-mercy") return drawn ? play(drawn, input, randomColor(), 0.75) : null;
       return drawn && rng() < 0.8 ? play(drawn, input, randomColor(), 0.75) : { type: "PASS_DRAWN_CARD" };
     }
     case "AWAITING_ACTION": {
       const options = playable(input);
-      if (options.length === 0 || rng() < 0.05) return { type: "DRAW_CARD" };
+      if (options.length === 0) return { type: "DRAW_CARD" };
+      if (view.mode !== "no-mercy" && rng() < 0.05) return { type: "DRAW_CARD" };
       return play(options[Math.floor(rng() * options.length)], input, randomColor(), 0.75);
     }
   }

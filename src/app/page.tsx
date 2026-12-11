@@ -24,7 +24,7 @@ export default function Home() {
             Play UNO with anyone
           </h1>
           <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-muted">
-            Real-time games with friends in a private room, with strangers in Quick Play, or on your own against bots. The original 108-card rules, anywhere, right in your browser.
+            Real-time games with friends in a private room, with strangers in Quick Play, or on your own against bots. Classic UNO or the full Show &apos;em No Mercy deck, anywhere, right in your browser.
           </p>
           <div className="mt-8 flex flex-wrap gap-2.5">
             <ButtonLink href="/play/online" variant="primary" size="lg">

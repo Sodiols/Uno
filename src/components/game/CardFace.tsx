@@ -44,7 +44,7 @@ export function CardFace({
   );
 }
 
-export function CardBack({ width, className = "" }: { width: number | string; className?: string }) {
+export function CardBack({ width, className = "", lazy = false }: { width: number | string; className?: string; lazy?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- see CardFace
     <img
@@ -55,6 +55,7 @@ export function CardBack({ width, className = "" }: { width: number | string; cl
       height={H}
       draggable={false}
       decoding="async"
+      loading={lazy ? "lazy" : "eager"}
       style={{ width, height: "auto" }}
       className={`block aspect-[68/100] select-none ${SHAPE} ${className}`}
     />

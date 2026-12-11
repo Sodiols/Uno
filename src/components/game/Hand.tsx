@@ -6,7 +6,30 @@ import type { Card } from "@/lib/game/types";
 import { CardFace } from "./CardFace";
 
 const ORDER = { red: 0, yellow: 1, green: 2, blue: 3 } as const;
-const VALUE_ORDER = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "skip", "reverse", "draw-two", "wild", "wild-draw-four"];
+const VALUE_ORDER = [
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "skip",
+  "reverse",
+  "draw-two",
+  "draw-four",
+  "skip-everyone",
+  "discard-all",
+  "wild",
+  "wild-draw-four",
+  "wild-reverse-draw-four",
+  "wild-color-roulette",
+  "wild-draw-six",
+  "wild-draw-ten",
+];
 export function sortHand(hand: Card[]): Card[] {
   return hand.slice().sort((a, b) => (a.color ? ORDER[a.color] : 4) - (b.color ? ORDER[b.color] : 4) || VALUE_ORDER.indexOf(a.value) - VALUE_ORDER.indexOf(b.value));
 }

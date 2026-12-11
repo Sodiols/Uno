@@ -13,7 +13,7 @@ export const nextCode = () => {
   return out;
 };
 
-export async function makeRoom(t: TestDb, host: string, opts: { capacity?: number; bots?: string[]; spectators?: boolean } = {}) {
+export async function makeRoom(t: TestDb, host: string, opts: { capacity?: number; bots?: string[]; spectators?: boolean; mode?: string } = {}) {
   return t.db.rpc<{ room_id: string; code: string; error?: string }>("create_room", {
     p_user: host,
     p_code: nextCode(),
@@ -22,6 +22,7 @@ export async function makeRoom(t: TestDb, host: string, opts: { capacity?: numbe
     p_name: "Host",
     p_avatar: "red-oval",
     p_bots: opts.bots ?? [],
+    p_mode: opts.mode ?? "classic",
   });
 }
 
@@ -34,7 +35,7 @@ export async function ready(t: TestDb, user: string, room: string) {
 }
 
 /** Host A and guest B in a started two-human game (plus optional bots). */
-export async function startedGame(t: TestDb, opts: { bots?: string[]; spectators?: boolean } = {}) {
+export async function startedGame(t: TestDb, opts: { bots?: string[]; spectators?: boolean; mode?: string } = {}) {
   const a = await t.createUser();
   const b = await t.createUser();
   const room = await makeRoom(t, a, opts);

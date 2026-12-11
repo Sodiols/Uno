@@ -13,6 +13,7 @@ import { publicEnv } from "@/config/env";
 import { useAuth } from "@/features/authentication/useAuth";
 import { api, ApiError } from "@/features/multiplayer/api";
 import type { BotLevel } from "@/lib/game/bots";
+import type { GameMode } from "@/lib/game/types";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 interface Room {
@@ -23,6 +24,7 @@ interface Room {
   capacity: number;
   allow_spectators: boolean;
   is_public: boolean;
+  mode: GameMode | null;
   game_id: string | null;
 }
 interface Member {
@@ -39,6 +41,9 @@ interface Member {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Room and members in one request: an embedded select, not a second round trip for the list.
+const ROOM_COLUMNS =
+  "id, code, host_id, status, capacity, allow_spectators, is_public, mode, game_id, room_players(id, user_id, role, seat, display_name, avatar, is_bot, bot_level, ready, last_seen_at)";
 
 export function Lobby({ codeOrId }: { codeOrId: string }) {
   return (
@@ -63,13 +68,13 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
   const load = useCallback(async () => {
     const supabase = getBrowserClient()!;
     const byId = UUID.test(codeOrId);
-    const q = supabase.from("rooms").select("id, code, host_id, status, capacity, allow_spectators, is_public, game_id");
+    const q = supabase.from("rooms").select(ROOM_COLUMNS);
     let { data } = await (byId ? q.eq("id", codeOrId) : q.eq("code", codeOrId.toUpperCase())).maybeSingle();
     if (!data && !byId) {
       // Not a member yet: join through the server (rate-limited, codes are not enumerable).
       try {
         const res = await api<{ roomId: string }>("/api/rooms/join", { body: { code: codeOrId } });
-        ({ data } = await supabase.from("rooms").select("id, code, host_id, status, capacity, allow_spectators, is_public, game_id").eq("id", res.roomId).maybeSingle());
+        ({ data } = await supabase.from("rooms").select(ROOM_COLUMNS).eq("id", res.roomId).maybeSingle());
       } catch (e) {
         if (e instanceof ApiError && e.code === "IN_ACTIVE_GAME" && e.extra.gameId) {
           setFailure("You are still in another match.");
@@ -80,9 +85,9 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
       }
     }
     if (!data) return setFailure("No open room has that code, or you are not in it.");
-    const m = await supabase.from("room_players").select("id, user_id, role, seat, display_name, avatar, is_bot, bot_level, ready, last_seen_at").eq("room_id", data.id);
-    setRoom(data as Room);
-    setMembers((m.data ?? []) as Member[]);
+    const { room_players, ...row } = data as Room & { room_players: Member[] };
+    setRoom(row as Room);
+    setMembers(room_players ?? []);
     setFailure(null);
   }, [codeOrId]);
 
@@ -136,14 +141,60 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
     if (prev !== undefined && prev !== room.host_id && room.host_id === user?.id) toast("The host left, so you are hosting now.");
   }, [room, user?.id]);
 
+  // Optimistic lobby: show the change at once, then let the server confirm. A failure restores.
+  const preview = (prevRoom: Room, body: Record<string, unknown>) => {
+    const id = String(body.op);
+    if (id === "ready") setMembers((ms) => ms.map((m) => (m.user_id === user?.id ? { ...m, ready: Boolean(body.ready) } : m)));
+    else if (id === "options")
+      setRoom((r) =>
+        r
+          ? {
+              ...r,
+              capacity: Number(body.capacity ?? r.capacity),
+              allow_spectators: Boolean(body.allowSpectators ?? r.allow_spectators),
+              mode: (body.mode as GameMode) ?? r.mode,
+            }
+          : r,
+      );
+    else if (id === "bot_level") setMembers((ms) => ms.map((m) => (m.id === body.memberId ? { ...m, bot_level: body.level as BotLevel } : m)));
+    else if (id === "remove") setMembers((ms) => ms.filter((m) => m.id !== body.memberId));
+    else if (id === "transfer_host") setRoom((r) => (r ? { ...r, host_id: String(body.userId) } : r));
+    else if (id === "add_bot") {
+      setMembers((ms) => {
+        const taken = new Set(ms.filter((m) => m.role === "player").map((m) => m.seat));
+        const seat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((s) => !taken.has(s));
+        if (seat === undefined || prevRoom.status !== "waiting") return ms;
+        return [
+          ...ms,
+          {
+            id: `pending-bot-${seat}`,
+            user_id: null,
+            role: "player",
+            seat,
+            display_name: `Bot ${seat + 1}`,
+            avatar: "blue-ring",
+            is_bot: true,
+            bot_level: (body.level as BotLevel) ?? "normal",
+            ready: true,
+            last_seen_at: new Date().toISOString(),
+          },
+        ];
+      });
+    }
+  };
+
   const op = async (body: Record<string, unknown>, label: string) => {
     if (!room) return;
+    const before = { room, members };
     setPending(label);
+    preview(room, body);
     try {
       const res = await api<{ gameId?: string }>(`/api/rooms/${room.id}`, { body });
       if (res.gameId) router.push(`/game/${res.gameId}`);
       else await load();
     } catch (e) {
+      setRoom(before.room);
+      setMembers(before.members);
       toast(e instanceof Error ? e.message : "That did not work.", "error");
     } finally {
       setPending(null);
@@ -187,8 +238,13 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_300px]">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold">
-            Players <span className="num text-muted">{players.length} of {room.capacity}</span>
+          <h2 className="flex flex-wrap items-baseline gap-2 text-[16px] font-semibold">
+            <span>
+              Players <span className="num text-muted">{players.length} of {room.capacity}</span>
+            </span>
+            <span className="rounded-full bg-raised px-2 py-0.5 text-[12px] font-medium text-muted">
+              {room.mode === "no-mercy" ? "No Mercy" : "Classic"}
+            </span>
           </h2>
           {room.status === "closed" ? <span className="text-[13px] text-negative">This room is closed.</span> : null}
         </div>
@@ -287,6 +343,15 @@ function LobbyInner({ codeOrId }: { codeOrId: string }) {
           <Panel>
             <h2 className="text-[16px] font-semibold">Host settings</h2>
             <div className="mt-4 flex flex-col gap-4">
+              <Segmented
+                label="Rules"
+                value={room.mode ?? "classic"}
+                onChange={(m) => op({ op: "options", capacity: room.capacity, allowSpectators: room.allow_spectators, mode: m }, "options")}
+                options={[
+                  { value: "classic", label: "Classic" },
+                  { value: "no-mercy", label: "No Mercy" },
+                ]}
+              />
               <Segmented label="Seats" value={room.capacity} onChange={(c) => op({ op: "options", capacity: c, allowSpectators: room.allow_spectators }, "options")} options={[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ value: n, label: String(n) }))} />
               <Switch label="Allow spectators" description="Spectators see the table, never a hand." checked={room.allow_spectators} onChange={(v) => op({ op: "options", capacity: room.capacity, allowSpectators: v }, "options")} />
               <div>

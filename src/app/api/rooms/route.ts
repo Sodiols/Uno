@@ -19,6 +19,7 @@ export async function POST(req: Request) {
           p_name: profile.display_name,
           p_avatar: profile.avatar,
           p_bots: body.data.bots,
+          p_mode: body.data.mode,
         });
         if (res.error === "IN_ACTIVE_GAME") return error(409, res.error, "Finish or leave your current match first.", { gameId: res.game_id });
         if (res.error) return error(422, res.error, "Too many bots for that room size.");

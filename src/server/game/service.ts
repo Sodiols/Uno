@@ -28,7 +28,7 @@ interface LoadedGame {
   game: { id: string; room_id: string; status: string; version: number; turn_deadline: string | null; bot_due_at: string | null };
   state: unknown;
   bot_memory: Record<string, BotMemory>;
-  room: { id: string; host_id: string | null; is_public: boolean };
+  room: { id: string; host_id: string | null; is_public: boolean; mode: string | null };
   players: GamePlayerRow[];
 }
 interface RoomMember {
@@ -72,7 +72,7 @@ function privatesFor(s: GameState, players: GamePlayerRow[]) {
 
 /** Builds the match from the room's current members and creates it atomically. */
 export async function startGame(db: Db, roomId: string, userId: string, rng: Rng = secureRng): Promise<ServiceResult<{ gameId: string }>> {
-  const loaded = await db.rpc<{ room: { id: string; status: string; game_id: string | null }; members: RoomMember[] } | null>("load_room", { p_room: roomId });
+  const loaded = await db.rpc<{ room: { id: string; status: string; game_id: string | null; mode: string | null }; members: RoomMember[] } | null>("load_room", { p_room: roomId });
   if (!loaded) return fail(404, "NOT_FOUND", "Room not found.");
   if (loaded.room.status === "playing" && loaded.room.game_id) return { ok: true, data: { gameId: loaded.room.game_id } };
   const members = loaded.members.filter((m) => m.role === "player").sort((a, b) => a.seat - b.seat);
@@ -88,7 +88,12 @@ export async function startGame(db: Db, roomId: string, userId: string, rng: Rng
     controller: m.is_bot ? "bot" : "human",
     last_seen_at: new Date().toISOString(),
   }));
-  const { state, events } = createMatch(players.map((p) => ({ id: p.player_key, name: p.display_name })), rng);
+  const mode = loaded.room.mode === "no-mercy" ? "no-mercy" : "classic";
+  const { state, events } = createMatch(
+    players.map((p) => ({ id: p.player_key, name: p.display_name })),
+    rng,
+    { mode },
+  );
   const gameId = crypto.randomUUID();
   const { deadline, botDue } = schedule(state, players, Date.now(), rng);
   const res = await db.rpc<{ game_id?: string; error?: string }>("create_game", {

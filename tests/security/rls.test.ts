@@ -57,9 +57,9 @@ describe("no client writes", () => {
   it("privileged functions are not executable by clients", async () => {
     for (const sql of [
       `select public.commit_game_action(null, 1, null, null, null, null, null, null, null, null, null, null, null, null, null)`,
-      `select public.create_room($1, 'AAAAAA', 4, false, 'x', 'red-oval', '{}')`,
+      `select public.create_room($1, 'AAAAAA', 4, false, 'x', 'red-oval', '{}', 'no-mercy')`,
       `select public.room_update($1, null, 'add_bot', '{}')`,
-      `select public.matchmake($1, 2, 'x', 'red-oval', 'BBBBBB')`,
+      `select public.matchmake($1, 2, 'x', 'red-oval', 'BBBBBB', 'no-mercy')`,
       `select public.record_stats($1, 'online', 'win', 999, 9)`,
       `select public.load_game(null)`,
     ])

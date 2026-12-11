@@ -7,7 +7,7 @@ export const metadata: Metadata = pageMetadata({ title: "Create a private UNO ro
 
 export default function CreateRoomPage() {
   return (
-    <Page title="Create a private room" lead="You get a code to share. Fill empty seats with friends or bots. Rules are Classic, always." width="max-w-[760px]">
+    <Page title="Create a private room" lead="You get a code to share. Pick Classic or No Mercy, then fill empty seats with friends or bots." width="max-w-[760px]">
       <CreateRoomForm />
     </Page>
   );

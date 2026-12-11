@@ -10,7 +10,7 @@ import { projectEvents, projectPrivate, projectPublic } from "@/lib/game/project
 import { parseState } from "@/lib/game/serialization";
 import { secureRng } from "@/lib/game/shuffle";
 import { ROUND_BREAK_SECONDS, TURN_SECONDS } from "@/lib/game/constants";
-import type { Actor, GameAction, GameEvent, GameState } from "@/lib/game/types";
+import type { Actor, GameAction, GameEvent, GameMode, GameState } from "@/lib/game/types";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 export const LOCAL_KEY = "uno.local.v1";
@@ -21,6 +21,8 @@ export interface LocalConfig {
   level: BotLevel;
   name: string;
   avatar: string;
+  /** Missing on saves made before No Mercy existed. */
+  mode?: GameMode;
 }
 export interface LocalSave {
   v: 1;
@@ -50,7 +52,7 @@ function humanBreak(s: GameState, now = Date.now()): number | null {
 
 export function newLocalGame(config: LocalConfig): LocalSave {
   const bots = Array.from({ length: config.opponents }, (_, i) => ({ id: `bot-${i + 1}`, name: BOT_NAMES[i] }));
-  const { state } = createMatch([{ id: YOU, name: config.name }, ...bots], secureRng);
+  const { state } = createMatch([{ id: YOU, name: config.name }, ...bots], secureRng, { mode: config.mode ?? "classic" });
   const pool = AVATARS.filter((a) => a !== config.avatar);
   const seats: Record<string, SeatMeta> = { [YOU]: { avatar: config.avatar, isBot: false, connected: null } };
   bots.forEach((b, i) => (seats[b.id] = { avatar: pool[(i * 5 + 2) % pool.length], isBot: true, botLevel: config.level, connected: null }));

@@ -26,29 +26,39 @@ export function scenario(opts: {
   discardUnder?: string[];
   scores?: number[];
   emptyDrawPile?: boolean;
+  mode?: "classic" | "no-mercy";
 }): GameState {
+  const deck = createDeck(opts.mode ?? "classic");
+  const lookup = new Map(deck.map((c) => [c.id, c]));
+  const get = (id: string): Card => {
+    const c = lookup.get(id);
+    if (!c) throw new Error(`no card ${id}`);
+    return c;
+  };
   const used = new Set([...opts.hands.flat(), opts.top, ...(opts.draw ?? []), ...(opts.discardUnder ?? [])]);
-  const rest = createDeck().filter((c) => !used.has(c.id));
-  const draw = [...rest, ...(opts.draw ?? []).slice().reverse().map(card)];
-  const discard = [...(opts.discardUnder ?? []).map(card), card(opts.top)];
+  const rest = deck.filter((c) => !used.has(c.id));
+  const draw = [...rest, ...(opts.draw ?? []).slice().reverse().map(get)];
+  const discard = [...(opts.discardUnder ?? []).map(get), get(opts.top)];
   if (opts.emptyDrawPile) discard.unshift(...draw.splice(0));
-  const top = card(opts.top);
+  const top = get(opts.top);
   return {
     schema: 1,
     version: 1,
+    mode: opts.mode ?? "classic",
     phase: opts.phase ?? "AWAITING_ACTION",
     round: 1,
     targetScore: 500,
     players: opts.hands.map((h, i) => ({
       id: `p${i}`,
       name: `Player ${i}`,
-      hand: h.map(card),
+      hand: h.map(get),
       score: opts.scores?.[i] ?? 0,
       status: "active",
       roundsWon: 0,
     })),
     drawPile: draw,
     discardPile: discard,
+    setAside: [],
     activeColor: opts.activeColor ?? top.color,
     direction: opts.direction ?? 1,
     current: opts.current ?? 0,
@@ -56,6 +66,8 @@ export function scenario(opts: {
     drawnCardId: null,
     pendingWild: null,
     pendingDrawFour: null,
+    pendingDraw: null,
+    pendingSwap: null,
     unoWindow: null,
     unoPreDeclared: null,
     challengeReveal: null,

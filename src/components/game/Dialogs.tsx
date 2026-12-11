@@ -79,7 +79,7 @@ export function RevealDialog({ reveal, offender, onClose }: { reveal: PrivateVie
     >
       <div className="flex flex-wrap gap-1.5">
         {reveal?.cards.map((c) => (
-          <CardFace key={c.id} card={c} width={52} className={c.color === reveal.colorAtPlay ? "" : "opacity-60"} />
+          <CardFace key={c.id} card={c} width={52} lazy className={c.color === reveal.colorAtPlay ? "" : "opacity-60"} />
         ))}
         {reveal && reveal.cards.length === 0 ? <p className="text-muted">They held no other cards.</p> : null}
       </div>
@@ -149,7 +149,8 @@ export function ScoreTable({ view, seats, rows, handPoints }: { view: PublicView
             <td className="py-2.5">
               <span className="flex items-center gap-2.5">
                 <Avatar avatar={seats[p.id]?.avatar ?? "red-oval"} name={p.name} size={26} />
-                <span className={p.status === "forfeited" ? "text-faint line-through" : ""}>{p.name}</span>
+                <span className={p.status !== "active" ? "text-faint line-through" : ""}>{p.name}</span>
+                {p.status === "eliminated" ? <span className="rounded-full bg-raised px-1.5 text-[11px] text-[#ff9a9a]">Out</span> : null}
                 {view.winnerId === p.id ? <Trophy size={14} className="text-[#F5D523]" aria-label="Match winner" /> : null}
               </span>
             </td>

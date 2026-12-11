@@ -19,27 +19,37 @@ interface Row {
   points: number;
 }
 const PAGE = 25;
+// Rankings change only when a match ends, so one read serves every visit for a minute.
+const CACHE_MS = 60_000;
+const cache = new Map<number, { at: number; rows: Row[]; total: number }>();
 
 export function LeaderboardTable() {
   const { user } = useAuth();
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [total, setTotal] = useState(0);
+  const [data, setData] = useState<{ page: number; rows: Row[]; total: number } | null>(null);
   const [page, setPage] = useState(0);
   const [failed, setFailed] = useState(false);
+  // A cached page is shown during render, so going back needs no state update. The age is
+  // checked in the effect, which refetches an old entry in the background.
+  const shown = data?.page === page ? data : (cache.get(page) ?? null);
 
   useEffect(() => {
+    const hit = cache.get(page);
+    if (hit && Date.now() - hit.at < CACHE_MS) return;
     const supabase = getBrowserClient();
     if (!supabase) return;
     void Promise.all([supabase.rpc("get_leaderboard", { p_limit: PAGE, p_offset: page * PAGE }), supabase.rpc("leaderboard_size")]).then(([r, n]) => {
       if (r.error) return setFailed(true);
-      setRows((r.data ?? []) as Row[]);
-      setTotal(Number(n.data ?? 0));
+      const rows = (r.data ?? []) as Row[];
+      const total = Number(n.data ?? 0);
+      setData({ page, rows, total });
+      cache.set(page, { at: Date.now(), rows, total });
     });
   }, [page]);
 
   if (!isSupabaseConfigured()) return <StateScreen kind="not-configured" />;
   if (failed) return <p className="text-negative" role="alert">The leaderboard could not be loaded. Try again shortly.</p>;
-  if (!rows) return <p className="text-muted" role="status">Loading rankings…</p>;
+  if (!shown) return <p className="text-muted" role="status">Loading rankings…</p>;
+  const { rows, total } = shown;
   if (rows.length === 0)
     return (
       <Panel>

@@ -50,7 +50,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[id]">) {
               ? { member_id: op.memberId }
               : op.op === "transfer_host"
                 ? { user_id: op.userId }
-                : { capacity: op.capacity, allow_spectators: op.allowSpectators };
+                : { capacity: op.capacity, allow_spectators: op.allowSpectators, mode: op.mode };
     const res = await db.rpc<{ ok?: boolean; error?: string }>("room_update", { p_user: userId, p_room: id, p_op: op.op, p_args: args });
     if (res.error) {
       const [status, message] = ERRORS[res.error] ?? [422, "That change is not allowed."];

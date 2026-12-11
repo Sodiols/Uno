@@ -9,6 +9,7 @@ import { Segmented, Switch } from "@/components/ui/Choice";
 import { FormError } from "@/components/ui/Field";
 import { api, ApiError } from "@/features/multiplayer/api";
 import type { BotLevel } from "@/lib/game/bots";
+import type { GameMode } from "@/lib/game/types";
 
 export function CreateRoomForm() {
   return (
@@ -24,6 +25,7 @@ function Form() {
   const [spectators, setSpectators] = useState(false);
   const [bots, setBots] = useState<BotLevel[]>([]);
   const [level, setLevel] = useState<BotLevel>("normal");
+  const [mode, setMode] = useState<GameMode>("classic");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const full = bots.length + 1 >= capacity;
@@ -37,7 +39,7 @@ function Form() {
           setBusy(true);
           setErr(null);
           try {
-            const res = await api<{ code: string }>("/api/rooms", { body: { capacity, allowSpectators: spectators, bots } });
+            const res = await api<{ code: string }>("/api/rooms", { body: { capacity, allowSpectators: spectators, bots, mode } });
             router.push(`/room/${res.code}`);
           } catch (x) {
             if (x instanceof ApiError && x.code === "IN_ACTIVE_GAME" && x.extra.gameId) router.push(`/game/${x.extra.gameId}`);
@@ -46,6 +48,22 @@ function Form() {
           }
         }}
       >
+        <div>
+          <Segmented
+            label="Rules"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "classic", label: "Classic" },
+              { value: "no-mercy", label: "No Mercy" },
+            ]}
+          />
+          <p className="mt-2 text-[14px] text-muted">
+            {mode === "classic"
+              ? "The original 108-card rules, first to 500 points."
+              : "The 168-card deck with stacking, the 25-card mercy rule and first to 1000 points. Guests play the rules of the room they join."}
+          </p>
+        </div>
         <Segmented
           label="Seats"
           value={capacity}

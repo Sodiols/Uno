@@ -12,8 +12,12 @@ import { CardFace } from "./CardFace";
 const SWATCH: Record<CardColor, string> = { red: "#D6222D", yellow: "#F5D523", green: "#168B53", blue: "#1885BC" };
 
 const GROUPS: { color: CardColor | null; label: string; values: CardValue[] }[] = [
-  ...COLORS.map((color) => ({ color, label: COLOR_LABEL[color], values: [...NUMBER_VALUES, ...ACTION_VALUES] as CardValue[] })),
-  { color: null, label: "Wild", values: ["wild", "wild-draw-four"] },
+  ...COLORS.map((color) => ({
+    color,
+    label: COLOR_LABEL[color],
+    values: [...NUMBER_VALUES, ...ACTION_VALUES, "draw-four", "skip-everyone", "discard-all"] as CardValue[],
+  })),
+  { color: null, label: "Wild", values: ["wild", "wild-draw-four", "wild-reverse-draw-four", "wild-color-roulette", "wild-draw-six", "wild-draw-ten"] },
 ];
 
 const MODES: { value: OwnerGiveMode; label: string }[] = [
@@ -102,7 +106,7 @@ export function OwnerCards({
                       card.id === cardId ? "ring-2 ring-[#c6f24e]" : ""
                     }`}
                   >
-                    <CardFace card={card} width={52} decorative />
+                    <CardFace card={card} width={52} decorative lazy />
                   </button>
                 ))}
               </div>
@@ -156,7 +160,7 @@ export function OwnerCards({
                     }
                     className={`rounded-[10px] transition-transform hover:-translate-y-0.5 active:scale-95 ${plays ? "ring-2 ring-[#c6f24e]" : ""}`}
                   >
-                    <CardFace card={face} width={52} decorative />
+                    <CardFace card={face} width={52} decorative lazy />
                   </button>
                 );
               })}

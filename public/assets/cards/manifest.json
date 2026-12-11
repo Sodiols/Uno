@@ -1030,6 +1030,102 @@
           "y": 918.4
         }
       ]
+    },
+    "red-draw-four": {
+      "file": "red/draw-four.svg",
+      "color": "red",
+      "value": "draw-four",
+      "name": "Red Draw Four"
+    },
+    "red-skip-everyone": {
+      "file": "red/skip-everyone.svg",
+      "color": "red",
+      "value": "skip-everyone",
+      "name": "Red Skip Everyone"
+    },
+    "red-discard-all": {
+      "file": "red/discard-all.svg",
+      "color": "red",
+      "value": "discard-all",
+      "name": "Red Discard All"
+    },
+    "yellow-draw-four": {
+      "file": "yellow/draw-four.svg",
+      "color": "yellow",
+      "value": "draw-four",
+      "name": "Yellow Draw Four"
+    },
+    "yellow-skip-everyone": {
+      "file": "yellow/skip-everyone.svg",
+      "color": "yellow",
+      "value": "skip-everyone",
+      "name": "Yellow Skip Everyone"
+    },
+    "yellow-discard-all": {
+      "file": "yellow/discard-all.svg",
+      "color": "yellow",
+      "value": "discard-all",
+      "name": "Yellow Discard All"
+    },
+    "green-draw-four": {
+      "file": "green/draw-four.svg",
+      "color": "green",
+      "value": "draw-four",
+      "name": "Green Draw Four"
+    },
+    "green-skip-everyone": {
+      "file": "green/skip-everyone.svg",
+      "color": "green",
+      "value": "skip-everyone",
+      "name": "Green Skip Everyone"
+    },
+    "green-discard-all": {
+      "file": "green/discard-all.svg",
+      "color": "green",
+      "value": "discard-all",
+      "name": "Green Discard All"
+    },
+    "blue-draw-four": {
+      "file": "blue/draw-four.svg",
+      "color": "blue",
+      "value": "draw-four",
+      "name": "Blue Draw Four"
+    },
+    "blue-skip-everyone": {
+      "file": "blue/skip-everyone.svg",
+      "color": "blue",
+      "value": "skip-everyone",
+      "name": "Blue Skip Everyone"
+    },
+    "blue-discard-all": {
+      "file": "blue/discard-all.svg",
+      "color": "blue",
+      "value": "discard-all",
+      "name": "Blue Discard All"
+    },
+    "wild-reverse-draw-four": {
+      "file": "wild-reverse-draw-four.svg",
+      "color": null,
+      "value": "wild-reverse-draw-four",
+      "name": "Wild Reverse Draw Four"
+    },
+    "wild-color-roulette": {
+      "file": "wild-color-roulette.svg",
+      "color": null,
+      "value": "wild-color-roulette",
+      "name": "Wild Color Roulette"
+    },
+    "wild-draw-six": {
+      "file": "wild-draw-six.svg",
+      "color": null,
+      "value": "wild-draw-six",
+      "name": "Wild Draw Six"
+    },
+    "wild-draw-ten": {
+      "file": "wild-draw-ten.svg",
+      "color": null,
+      "value": "wild-draw-ten",
+      "name": "Wild Draw Ten"
     }
   },
   "back": {
